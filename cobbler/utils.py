@@ -76,6 +76,47 @@ SIGNATURE_CACHE = {}
 _re_kernel = re.compile(r'(vmlinu[xz]|(kernel|linux(\.img)?)|pxeboot\.n12|wimboot|mboot\.c32|.+\.kernel)')
 _re_initrd = re.compile(r'(initrd(.*)\.img|ramdisk\.image\.gz|boot\.sdi|imgpayld\.tgz)')
 
+suse_yast = [
+    "opensuse11.2",
+    "opensuse11.3",
+    "opensuse11.4",
+    "opensuse12.1",
+    "opensuse12.2",
+    "opensuse12.3",
+    "opensuse13.1",
+    "opensuse13.2",
+    "opensuse15.0",
+    "opensuse15.1",
+    "opensuse15.2",
+    "opensuse15.3",
+    "opensuse15.4",
+    "opensuse15.5",
+    "opensuse15.6",
+    "leapmicro5.5",
+    "sles10generic",
+    "sles11",
+    "sles11sp1",
+    "sles11sp2",
+    "sles11sp3",
+    "sles11sp4",
+    "sles11generic",
+    "sles12",
+    "sles12generic",
+    "sles12sp1",
+    "sles12sp2",
+    "sles12sp3",
+    "sles12sp4",
+    "sles12sp5",
+    "sles15",
+    "sles15generic",
+    "sles15sp1",
+    "sles15sp2",
+    "sles15sp3",
+    "sles15sp4",
+    "sles15sp5",
+    "sles15sp6"
+]
+
 
 class DHCP(enum.Enum):
     V4 = 4,
@@ -2032,13 +2073,14 @@ def compare_versions_gt(ver1: str, ver2: str) -> bool:
     return versiontuple(ver1) > versiontuple(ver2)
 
 
-def kopts_overwrite(kopts: dict, cobbler_server_hostname: str = "", distro_breed: str = "", system_name: str = ""):
+def kopts_overwrite(kopts: dict, cobbler_server_hostname: str = "", distro_breed: str = "", distro_version: str = "", system_name: str = ""):
     """
     SUSE is not using 'text'. Instead 'textmode' is used as kernel option.
 
     :param kopts: The kopts of the system.
     :param cobbler_server_hostname: The server setting from our Settings.
     :param distro_breed: The distro for the system to change to kopts for.
+    :param distro_version: The OS version to overwrite the kopts for
     :param system_name: The system to overwrite the kopts for.
     """
     # Type checks
@@ -2057,7 +2099,7 @@ def kopts_overwrite(kopts: dict, cobbler_server_hostname: str = "", distro_breed
         elif 'text' in list(kopts.keys()):
             kopts.pop('text', None)
             kopts['textmode'] = ['1']
-        if system_name and cobbler_server_hostname:
+        if system_name and cobbler_server_hostname and distro_version in suse_yast:
             # only works if pxe_just_once is enabled in global settings
             kopts['info'] = 'http://%s/cblr/svc/op/nopxe/system/%s' % (cobbler_server_hostname, system_name)
 

@@ -119,7 +119,7 @@ class StandaloneBuildiso(buildiso.BuildIso):
         self.logger.debug("Generating buildiso data for %s:%s", descendant_obj.TYPE_NAME, descendant_obj.name)
         data: dict = utils.blender(self.api, False, descendant_obj)
         utils.kopts_overwrite(
-            data["kernel_options"], self.api.settings().server, distro_obj.breed
+            data["kernel_options"], self.api.settings().server, distro_obj.breed, distro_obj.os_version
         )
         append_line = _generate_append_line_standalone(data, distro_obj, descendant_obj)
         name = descendant_obj.name

@@ -527,7 +527,7 @@ class NetbootBuildiso(buildiso.BuildIso):
         data = utils.blender(self.api, False, distro)
         if distro is not None:  # SUSE uses 'textmode' instead of 'text'
             utils.kopts_overwrite(
-                data["kernel_options"], self.api.settings().server, distro.breed
+                data["kernel_options"], self.api.settings().server, distro.breed, distro.os_version
             )
 
         if not re.match(r"[a-z]+://.*", data["autoinstall"]):
