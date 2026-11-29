@@ -62,7 +62,6 @@ RUN zypper install -y          \
     python3-pip                \
     python3-PyYAML             \
     python3-wheel              \
-    python3-black              \
     rpm-build                  \
     which                      \
     mtools                     \
