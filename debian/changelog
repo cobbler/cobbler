@@ -1,3 +1,9 @@
+cobbler (4.0.2) unstable; urgency=low
+
+  * Bugfix release, see the changelog for details
+
+ --  Enno Gotthold <enno@4seul.de>  Sun, 29 Nov 2026 12:00:00 +0100
+
 cobbler (4.0.1) unstable; urgency=low
 
   * Re-release of Cobbler 4.0.0 with identical content, because the 4.0.0 tag is not available on PyPI
