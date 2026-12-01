@@ -527,6 +527,9 @@ bind_manage_ipmi
 
 When using the Bind9 DNS server, you can enable or disable if the BMCs should receive own DNS entries.
 
+A BMC receives the record ``<hostname>-ipmi`` if the power address of its system is an IPv4 or an IPv6 address (an
+``A`` or an ``AAAA`` record). A power address that is a hostname, empty or not a valid address is skipped.
+
 default: ``False``
 
 manage_dhcp_v4

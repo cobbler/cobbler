@@ -433,11 +433,31 @@ def test_cname_records_scoped_to_matching_forward_zone(
 
 
 @pytest.mark.parametrize(
-    "power_address,expect_ipmi_record",
+    "power_address,expected_record",
     [
-        pytest.param("192.168.1.200", True, id="ip_address"),
-        pytest.param("bmc.zone1.example.com", False, id="hostname"),
-        pytest.param("", False, id="unset"),
+        # expected_record is the record type and the (normalized) address of the "<host>-ipmi" record, empty for none
+        pytest.param("192.168.1.200", ("A", "192.168.1.200"), id="ipv4_address"),
+        pytest.param("2001:db8::200", ("AAAA", "2001:db8::200"), id="ipv6_address"),
+        pytest.param(
+            "2001:0DB8:0000:0000:0000:0000:0000:0200",
+            ("AAAA", "2001:db8::200"),
+            id="ipv6_address_is_normalized",
+        ),
+        pytest.param("bmc.zone1.example.com", (), id="hostname"),
+        pytest.param("", (), id="unset"),
+        # socket.inet_aton accepts all of the following, but none of them is a valid IPv4 address for a zone file.
+        pytest.param("192.168.1.200 junk", (), id="trailing_garbage"),
+        pytest.param(
+            "192.168.1.200\n@ IN TXT injected", (), id="zone_record_injection"
+        ),
+        pytest.param("3232235976", (), id="integer_notation"),
+        pytest.param("0xc0.168.1.200", (), id="hex_notation"),
+        pytest.param("2001:db8::200 junk", (), id="ipv6_trailing_garbage"),
+        pytest.param(
+            "2001:db8::200\n@ IN TXT injected", (), id="ipv6_zone_record_injection"
+        ),
+        # a scoped address is accepted by the parser, but it is not valid in a zone file.
+        pytest.param("fe80::1%eth0", (), id="ipv6_scoped_address"),
     ],
 )
 def test_bind_manage_ipmi_uses_power_address_option(
@@ -447,11 +467,12 @@ def test_bind_manage_ipmi_uses_power_address_option(
     create_distro: Callable[[], distro.Distro],
     create_profile: Callable[[str], profile.Profile],
     power_address: str,
-    expect_ipmi_record: bool,
+    expected_record: Tuple[str, ...],
 ):
     """
     Test that with ``bind_manage_ipmi`` enabled the power address of a system, which is stored in the ``power`` option
-    since V4.0.0, is read without errors. Only an IP address results in an additional ``<host>-ipmi`` A record.
+    since V4.0.0, is read without errors. Only an IPv4 or IPv6 address results in an additional ``<host>-ipmi`` A or
+    AAAA record, which contains the normalized address.
     """
     # Arrange
     settings = cobbler_api.settings()
@@ -494,11 +515,13 @@ def test_bind_manage_ipmi_uses_power_address_option(
     )
     zone_lines = open("/var/lib/named/zone1.example.com").readlines()
     has_ipmi_record = any("myhost-ipmi" in line for line in zone_lines)
-    assert has_ipmi_record == expect_ipmi_record, zone_lines
-    if expect_ipmi_record:
+    assert has_ipmi_record == bool(expected_record), zone_lines
+    assert not any("injected" in line for line in zone_lines), zone_lines
+    if expected_record:
+        record_type, address = expected_record
         assert_zone_has(
             "/var/lib/named/zone1.example.com",
-            ["myhost-ipmi", "IN", "A", power_address],
+            ["myhost-ipmi", "IN", record_type, address],
         )
 
 
