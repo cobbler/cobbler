@@ -1,0 +1,1 @@
+Moved if_gateway and ipv6_default_gateway into the ipv4 and ipv6 options during the 4.0.0 migration, so migrated network interfaces can be loaded

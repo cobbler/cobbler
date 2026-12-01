@@ -17,10 +17,13 @@ from typing import TYPE_CHECKING, Any, Dict
 import pytest
 import yaml
 
+from cobbler.items.network_interface import NetworkInterface
 from cobbler.settings.migrations import V4_0_0
 
 if TYPE_CHECKING:
     from pymongo.mongo_client import MongoClient
+
+    from cobbler.api import CobblerAPI
 
 modules_conf_location = "/etc/cobbler/modules.conf"
 
@@ -312,6 +315,88 @@ def test_migrate_v4_0_0_network_interfaces_multi(tmp_path: pathlib.Path):
         assert "system_uid" in data
         counts[data["system_uid"]] = counts.get(data["system_uid"], 0) + 1
     assert counts == expected_interface_counts
+
+
+def _migrate_single_interface(
+    tmp_path: pathlib.Path, interface_dict: Dict[str, Any]
+) -> Dict[str, Any]:
+    """
+    Run the network interface migration for one system with exactly one interface and return the migrated interface.
+    """
+    systems_dir = tmp_path / "systems"
+    systems_dir.mkdir()
+    (tmp_path / "network_interfaces").mkdir()
+    system_uid = "a" * 32
+    (systems_dir / "system1.example.com.json").write_text(
+        json.dumps(
+            {
+                "uid": system_uid,
+                "name": "system1.example.com",
+                "interfaces": {"eth0": interface_dict},
+            }
+        ),
+        encoding="UTF-8",
+    )
+
+    V4_0_0.migrate_cobbler_network_interfaces(tmp_path)
+
+    interface_files = list((tmp_path / "network_interfaces").glob("*.json"))
+    assert len(interface_files) == 1
+    return json.loads(interface_files[0].read_text(encoding="UTF-8"))
+
+
+def test_migrate_v4_0_0_network_interfaces_gateways_moved_to_options(
+    tmp_path: pathlib.Path,
+):
+    """
+    ``if_gateway`` and ``ipv6_default_gateway`` were replaced by ``ipv4.default_gateway`` and
+    ``ipv6.default_gateway`` in V4.0.0. Their values must be carried over and the old keys must not be left behind.
+    """
+    # Arrange & Act
+    migrated = _migrate_single_interface(
+        tmp_path,
+        {
+            "ip_address": "192.0.2.10",
+            "netmask": "255.255.255.0",
+            "if_gateway": "192.0.2.1",
+            "ipv6_address": "2001:db8::10",
+            "ipv6_default_gateway": "2001:db8::1",
+        },
+    )
+
+    # Assert
+    assert "if_gateway" not in migrated
+    assert "ipv6_default_gateway" not in migrated
+    assert migrated["ipv4"]["default_gateway"] == "192.0.2.1"
+    assert migrated["ipv6"]["default_gateway"] == "2001:db8::1"
+
+
+def test_migrate_v4_0_0_network_interfaces_migrated_interface_is_loadable(
+    tmp_path: pathlib.Path, cobbler_api: "CobblerAPI"
+):
+    """
+    A migrated interface must be loadable by the V4.0.0 item model, also when the gateways were unset (empty strings)
+    like in most real 3.3.x installations. Leftover legacy keys make ``from_dict`` raise a ``KeyError``.
+    """
+    # Arrange
+    migrated = _migrate_single_interface(
+        tmp_path,
+        {
+            "ip_address": "192.0.2.10",
+            "if_gateway": "",
+            "ipv6_address": "2001:db8::10",
+            "ipv6_default_gateway": "",
+        },
+    )
+    interface = NetworkInterface(cobbler_api, migrated["system_uid"])
+
+    # Act
+    interface.from_dict(migrated)
+
+    # Assert
+    assert interface.ipv4.address == "192.0.2.10"
+    assert interface.ipv4.default_gateway == ""
+    assert interface.ipv6.default_gateway == ""
 
 
 def test_migrate_v4_0_0_json_filename_migration_multi_collection(
