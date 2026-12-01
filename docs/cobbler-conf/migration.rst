@@ -27,6 +27,86 @@ Starting with 4.0.0
   ``autoinstall_templates_allow_new_files`` and ``memory_indexes``. None of these require changes to an existing
   settings file, as they all have defaults.
 
+.. _migration-autoinstall-tags:
+
+Manual step after the migration: tag the autoinstall templates
+===============================================================
+
+.. warning::
+
+   The automatic migration to 4.0.0 does **not** tag the autoinstall templates it creates. Until an administrator
+   tags them, no profile, system or image that uses one of them can be installed automatically. Check this after every
+   migration from 3.3.x.
+
+What the migration does
+-----------------------
+
+Every autoinstall file that a profile, system or image references, as well as the global ``autoinstall`` default, is
+turned into a :class:`~cobbler.items.template.Template` item. The item is named after the old path with every ``/``
+replaced by ``:``, e.g. ``orthos_autoinstall/SLE-15-SP4-Full-LATEST.xml`` becomes
+``orthos_autoinstall:SLE-15-SP4-Full-LATEST.xml``. The template engine is taken from ``default_template_type``. The
+migrated item has **no tags**.
+
+Why this breaks installations
+-----------------------------
+
+Since 4.0.0 the tags of a template tell Cobbler which kind of autoinstallation file it is (see :ref:`templating`). An
+autoinstall template without such a tag causes two problems:
+
+#. Cobbler cannot choose an installer parameter for the kernel command line. It logs
+   ``Unsupported autoinstaller type for SUSE!`` (or ``... for Debian/Ubuntu!``) once per rendered boot entry and leaves
+   the parameter out. The machine then boots the installer without the URL of the autoinstallation file. For SUSE the
+   parameters are ``autoyast=`` and ``inst.auto=``, for Debian and Ubuntu they are the cloud-init and preseed ones.
+#. Cobbler cannot choose the generator that renders the autoinstallation file. A request for the file does not return
+   the rendered file, it returns only the comment ``# This automatic OS installation file had errors that prevented it
+   from being rendered correctly.``, with the details in ``cobbler.log``.
+
+Because ``cobbler sync`` writes the kernel command lines, the first symptom is usually the warning above in the log
+during the first sync after the migration, and installers that start interactively.
+
+Why this is not done automatically
+----------------------------------
+
+The type of an autoinstallation file cannot be derived reliably by the migration. A file extension is ambiguous (``.xml``
+may be an AutoYaST profile, a Windows answer file or a Xen answer file; ``.json`` may be an Agama profile or something
+else), one template can be referenced by distributions of different breeds, and custom naming or content decides what a
+file really is. A wrong guess would silently pick a wrong generator, which is harder to find than an explicit warning.
+The migration therefore leaves the decision to the administrator.
+
+How to fix it
+-------------
+
+Set the matching tag on each migrated autoinstall template. The tag values are the members of
+:class:`cobbler.enums.AutoinstallerType`. The most common ones are:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Tag
+     - Type of the autoinstallation file
+   * - ``autoyast``
+     - SUSE AutoYaST profile
+   * - ``agama``
+     - SUSE Agama profile
+   * - ``kickstart``
+     - Red Hat family Kickstart file
+   * - ``preseed``
+     - Debian/Ubuntu preseed file
+   * - ``cloud-init``
+     - cloud-init based autoinstallation (Ubuntu live-server)
+
+#. Find the affected templates. The warnings in ``cobbler.log`` name the breed, and ``cobbler template list`` shows the
+   migrated templates. ``cobbler template report --name=<name>`` shows the tags of one template.
+#. Set the tag. ``--tags`` replaces the complete tag list, so include any tag that is already set::
+
+      cobbler template edit --name=orthos_autoinstall:SLE-15-SP4-Full-LATEST.xml --tags=autoyast
+
+#. Run ``cobbler sync``. The kernel command lines are regenerated during the sync, so the tags only show up in the boot
+   configuration afterwards.
+#. Verify the result: the warning is gone from the log, the boot configuration below ``tftpboot_location`` contains
+   the installer parameter (for example ``autoyast=http://<server>/cblr/svc/op/autoinstall/...``) and the autoinstall
+   URL returns the rendered file and not the comment about the rendering errors.
+
 Starting with 3.3.5
 ###################
 
