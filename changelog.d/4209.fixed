@@ -1,0 +1,1 @@
+Fixed cobbler sync failing with an AttributeError about power_address when bind_manage_ipmi is enabled

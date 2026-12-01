@@ -432,6 +432,76 @@ def test_cname_records_scoped_to_matching_forward_zone(
     mock_config_files.open_unknown.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "power_address,expect_ipmi_record",
+    [
+        pytest.param("192.168.1.200", True, id="ip_address"),
+        pytest.param("bmc.zone1.example.com", False, id="hostname"),
+        pytest.param("", False, id="unset"),
+    ],
+)
+def test_bind_manage_ipmi_uses_power_address_option(
+    mocker: "MockerFixture",
+    cobbler_api: CobblerAPI,
+    mock_config_files: MockFiles,
+    create_distro: Callable[[], distro.Distro],
+    create_profile: Callable[[str], profile.Profile],
+    power_address: str,
+    expect_ipmi_record: bool,
+):
+    """
+    Test that with ``bind_manage_ipmi`` enabled the power address of a system, which is stored in the ``power`` option
+    since V4.0.0, is read without errors. Only an IP address results in an additional ``<host>-ipmi`` A record.
+    """
+    # Arrange
+    settings = cobbler_api.settings()
+    settings.from_dict(
+        {
+            "server": "cobbler.example.com",
+            "manage_dns": True,
+            "bind_manage_ipmi": True,
+            "manage_forward_zones": ["zone1.example.com"],
+            "manage_reverse_zones": ["192.168.1"],
+            "manage_dhcp_v4": False,
+            "manage_dhcp_v6": False,
+        }
+    )
+
+    test_distro = create_distro()
+    test_profile = create_profile(test_distro.uid)
+    test_system = cobbler_api.new_system(name="test", profile=test_profile.uid)
+    test_system.power.address = power_address
+    cobbler_api.add_system(test_system)
+    test_interface = cobbler_api.new_network_interface(
+        system_uid=test_system.uid,
+        name="default",
+        ipv4={"address": "192.168.1.2"},
+        dns={"name": "myhost.zone1.example.com"},
+    )
+    cobbler_api.add_network_interface(test_interface)
+
+    manager = bind.get_manager(cobbler_api)
+
+    # Act
+    manager.write_configs()
+
+    # Assert
+    mocker.stopall()
+
+    assert_zone_has(
+        "/var/lib/named/zone1.example.com",
+        ["myhost", "IN", "A", "192.168.1.2"],
+    )
+    zone_lines = open("/var/lib/named/zone1.example.com").readlines()
+    has_ipmi_record = any("myhost-ipmi" in line for line in zone_lines)
+    assert has_ipmi_record == expect_ipmi_record, zone_lines
+    if expect_ipmi_record:
+        assert_zone_has(
+            "/var/lib/named/zone1.example.com",
+            ["myhost-ipmi", "IN", "A", power_address],
+        )
+
+
 @pytest.mark.skip("Advanced complicated test scenario for now.")
 def test_write_configs_zone_template(cobbler_api: CobblerAPI):
     """

@@ -221,11 +221,11 @@ class _BindManager(DnsManagerModule):
 
                 # if we are to manage ipmi hosts, add that too
                 if self.settings.bind_manage_ipmi:
-                    if system.power_address != "":
+                    if system.power.address != "":
                         power_address_is_ip = False
                         # see if the power address is an IP
                         try:
-                            socket.inet_aton(system.power_address)
+                            socket.inet_aton(system.power.address)
                             power_address_is_ip = True
                         except socket.error:
                             power_address_is_ip = False
@@ -234,7 +234,7 @@ class _BindManager(DnsManagerModule):
                         # TODO: Perhpas the suffix can be configurable through settings?
                         if power_address_is_ip:
                             ipmi_host = host + "-ipmi"
-                            ipmi_ips: List[str] = [system.power_address]
+                            ipmi_ips: List[str] = [system.power.address]
                             try:
                                 zones[best_match][ipmi_host] = (
                                     ipmi_ips + zones[best_match][ipmi_host]
