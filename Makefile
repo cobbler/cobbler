@@ -15,7 +15,8 @@ APACHE2 = $(shell which apache2)
 SHELL = /bin/bash
 
 NAME=$(shell basename $(CURDIR))
-VERSION=$(shell python3 -m setuptools_scm | grep -Po '^[0-9]+\.[0-9]+\.[0-9]+')
+# Evaluated once (":=") so that a dirty tree caused by e.g. "qa" (black) cannot change the version mid-build.
+VERSION:=$(shell python3 -m setuptools_scm | grep -Po '^[0-9]+\.[0-9]+\.[0-9]+')
 TOP_DIR:=$(shell pwd)
 DESTDIR=/
 SYSTESTS="basic_test or import_test or settings_cli_test or svc_test"
