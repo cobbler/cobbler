@@ -1,1 +1,0 @@
-Validated the power address of a system with the ipaddress module before writing the BIND IPMI record to a zone, which also adds support for IPv6 power addresses
