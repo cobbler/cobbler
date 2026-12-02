@@ -60,7 +60,7 @@ find_regex_files() {
 	read -r kernel_arch
 	read -r kernel_arch_regex
 
-	echo "${signatures}" | tr $'\t' $'\n' | find_signatures || return 0
+	echo "${signatures}" | tr '\t' '\n' | find_signatures || return 0
 
 	if [ "${version_file_regex}" != null ]; then
 		grep_iso "${version_file}" "${version_file_regex}"

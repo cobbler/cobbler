@@ -1,29 +1,29 @@
-#!/bin/bash
+#!/bin/sh
 # Utility script to build RPMs in a docker/podman container and then install them
 
-set -eo pipefail
+set -e
 
 SKIP_BUILD=true
 RUN_TESTS=false
 RUN_SYSTEM_TESTS=false
 EXECUTOR=docker
 
-if [ "${1}" == "--with-tests" ]; then
+if [ "${1}" = "--with-tests" ]; then
     RUN_TESTS=true
     shift
 fi
 
-if [ "${1}" == "--with-system-tests" ]; then
+if [ "${1}" = "--with-system-tests" ]; then
     RUN_SYSTEM_TESTS=true
     shift
 fi
 
-if [ "${1}" == "--with-podman" ]; then
+if [ "${1}" = "--with-podman" ]; then
     EXECUTOR=podman
     shift
 fi
 
-if [ "${1}" == "--skip-build" ]; then
+if [ "${1}" = "--skip-build" ]; then
     SKIP_BUILD=false
     shift
 fi
@@ -35,7 +35,7 @@ IMAGE=cobbler:$TAG
 
 # Build container
 echo "==> Build container ..."
-if [[ "$EXECUTOR" == "podman" ]]
+if [ "$EXECUTOR" = "podman" ]
 then
     podman build --format docker -t "$IMAGE" -f "$DOCKERFILE" .
 else
@@ -64,23 +64,29 @@ $EXECUTOR run --cap-add=NET_ADMIN -t -d --name cobbler \
 
 echo "==> Install fresh RPMs ..."
 $EXECUTOR exec cobbler bash -c 'rpm -Uvh rpm-build/RPMS/cobbler-*.noarch.rpm'
-if [[ ! ( "$TAG" == *"rl"* || "$TAG" == *"fc"* ) ]]; then
-    $EXECUTOR exec cobbler bash -c 'a2enmod proxy && a2enmod proxy_http'
-fi
+case "$TAG" in
+    *rl*|*fc*) ;;
+    *)
+        $EXECUTOR exec cobbler bash -c 'a2enmod proxy && a2enmod proxy_http'
+        ;;
+esac
 
 # openSUSE does not have this file so skip it
-if test "${TAG#*opensuse}" == "$TAG"
+if test "${TAG#*opensuse}" = "$TAG"
 then
     echo "==> Remove httpd SSL default config which is automatically loaded normally"
     $EXECUTOR exec cobbler bash -c 'rm /etc/httpd/conf.d/ssl.conf'
 fi
 
 echo "==> Create webroot directory ..."
-if [[ ( "$TAG" == *"rl"* || "$TAG" == *"fc"* ) ]]; then
-    $EXECUTOR exec cobbler bash -c 'mkdir /var/www/cobbler'
-else
-    $EXECUTOR exec cobbler bash -c 'mkdir /srv/www/cobbler'
-fi
+case "$TAG" in
+    *rl*|*fc*)
+        $EXECUTOR exec cobbler bash -c 'mkdir /var/www/cobbler'
+        ;;
+    *)
+        $EXECUTOR exec cobbler bash -c 'mkdir /srv/www/cobbler'
+        ;;
+esac
 
 echo "==> Start Supervisor ..."
 if $EXECUTOR exec cobbler bash -c 'test ! -d "/var/log/supervisor"'

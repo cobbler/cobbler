@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 
 echo "Copy supervisord confiuration file"
 cp -r /code/docker/develop/supervisord/conf.d/* /etc/supervisord.d/
