@@ -192,6 +192,106 @@ How to fix it
    the snippets and no line starting with ``# Error: no snippet data``. The log should not contain
    ``Requested Cheetah Snippet not found!`` anymore.
 
+.. _migration-template-variables:
+
+Manual step after the migration: adapt the template variables
+==============================================================
+
+.. warning::
+
+   Some variables that templates and snippets can use changed their meaning or their structure in 4.0.0. The migration
+   does not touch the content of templates. A template that still uses the old variables can render a wrong
+   autoinstallation file **without any error**.
+
+What changed
+------------
+
+* ``$distro`` and ``$profile`` contain UIDs. In 3.3 they held the name of the distro or profile, since 4.0.0 they
+  hold its UID (for example ``e7a32f21751f41e2bdada6e255ae4aa1``). The names are available as ``$distro_name`` and
+  ``$profile_name``.
+* **The data of an interface is nested.** In ``$interfaces["<name>"]`` the flat keys were grouped into the ``ipv4``,
+  ``ipv6`` and ``dns`` options. The keys follow the same mapping the migration applies to the stored interfaces:
+
+  .. list-table::
+     :header-rows: 1
+
+     * - 3.3.x key
+       - 4.0.0 key
+     * - ``dns_name``
+       - ``dns["name"]``
+     * - ``cnames``
+       - ``dns["common_names"]``
+     * - ``ip_address``
+       - ``ipv4["address"]``
+     * - ``netmask``
+       - ``ipv4["netmask"]``
+     * - ``if_gateway``
+       - ``ipv4["default_gateway"]``
+     * - ``mtu``
+       - ``ipv4["mtu"]``
+     * - ``static_routes``
+       - ``ipv4["static_routes"]``
+     * - ``ipv6_address``
+       - ``ipv6["address"]``
+     * - ``ipv6_prefix``
+       - ``ipv6["prefix"]``
+     * - ``ipv6_secondaries``
+       - ``ipv6["secondaries"]``
+     * - ``ipv6_default_gateway``
+       - ``ipv6["default_gateway"]``
+     * - ``ipv6_mtu``
+       - ``ipv6["mtu"]``
+
+* **The flat per-interface variables are gone.** Variables like ``$dns_name_<interface>`` and ``$ip_address_<interface>``
+  are not provided anymore. Only ``$mac_address_<interface>`` is still available, everything else is part of
+  ``$interfaces``.
+
+Why this breaks installations
+-----------------------------
+
+How the old variables fail depends on how a template uses them:
+
+* A condition on the name stays silent. ``#if 'SLE-15-SP7' in $distro`` or ``#unless "Micro" in $distro`` compares
+  against a UID, is always false (or always true for ``unless``) and the template renders with the wrong sections, for
+  example the wrong package selection.
+* String handling on the name fails. ``$distro.split(':')[1:][0]`` raises ``IndexError: list index out of range``.
+* A lookup in the old interface structure fails. ``$interfaces["default"]["dns_name"]`` raises ``KeyError: 'dns_name'``.
+* ``$getVar("dns_name_eth0", "")`` with a default does not fail, it silently returns the default.
+
+Cobbler answers the two errors with the comment ``# This automatic OS installation file had errors that prevented it
+from being rendered correctly.`` instead of the file, the details are in ``cobbler.log``. Profiles that have no
+interfaces are not affected by the interface changes, so the problem may only show for systems.
+
+Why this is not done automatically
+----------------------------------
+
+Templates are arbitrary Cheetah or Jinja2 programs. The variables are used in conditions, string operations and
+subscripts, and sometimes assembled from other variables. A rewrite that is correct for every template cannot be
+derived from the stored data.
+
+How to fix it
+-------------
+
+#. Search all templates and snippets, including your own and the ones that were created outside of Cobbler, for the old
+   variables, for example ``grep -rnE '\$distro\b|getVar\(.(distro|profile).|\["(dns_name|ip_address|ipv6_address|netmask|if_gateway)"\]' /var/lib/cobbler/templates``.
+#. Replace the name semantics: use ``$distro_name`` and ``$profile_name`` wherever the name is meant, including
+   ``$getVar('distro_name', '')``.
+#. Replace the interface keys with the nested keys of the table above::
+
+      $interfaces["default"]["dns_name"]        # becomes
+      $interfaces["default"]["dns"]["name"]
+
+      $interfaces["default"]["ip_address"]      # becomes
+      $interfaces["default"]["ipv4"]["address"]
+
+#. Refresh Cobbler's template cache::
+
+      cobbler template refresh
+
+#. Verify the result for a profile **and** for a system: fetch the autoinstallation file and compare it with the one
+   that the 3.3.x server delivered for the same machine. Differences in conditional sections are the sign of a variable
+   that was missed.
+
 .. _migration-distro-signatures:
 
 Manual step after the package upgrade: replace the distro signatures file

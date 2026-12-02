@@ -126,6 +126,9 @@ Cobbler 4.0.0 introduced the following changes that need to be accounted for ins
   carry no tags and have to be tagged manually, see :ref:`migration-autoinstall-tags`.
 * Snippets and Jinja2 includes are now Template items that are referenced by name instead of by path. Their references
   inside migrated templates have to be updated manually, see :ref:`migration-snippet-references`.
+* The variables ``$distro`` and ``$profile`` contain UIDs (the names are in ``$distro_name`` and ``$profile_name``),
+  and the data of an interface in ``$interfaces`` is nested into ``ipv4``, ``ipv6`` and ``dns``. Templates have to be
+  adapted manually, see :ref:`migration-template-variables`.
 * Templates can now additionally be loaded from environment variables.
 * Templates are now cached in-memory and have to be explicitly refreshed with an API call after being edited.
 * Built-in templates are not stored in ``/var/lib/cobbler/templates`` anymore but are moved into the Python Package.
