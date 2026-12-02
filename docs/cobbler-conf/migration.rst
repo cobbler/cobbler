@@ -107,6 +107,91 @@ Set the matching tag on each migrated autoinstall template. The tag values are t
    the installer parameter (for example ``autoyast=http://<server>/cblr/svc/op/autoinstall/...``) and the autoinstall
    URL returns the rendered file and not the comment about the rendering errors.
 
+.. _migration-snippet-references:
+
+Manual step after the migration: update the references to snippets and includes
+================================================================================
+
+.. warning::
+
+   The automatic migration renames every snippet and every Jinja2 include file, but it does **not** update the
+   references to them inside your other templates. Until an administrator updates them, the rendered autoinstallation
+   files miss the content of every snippet and include.
+
+What the migration does
+-----------------------
+
+Every file below the removed ``autoinstall_snippets_dir`` and ``jinja2_includedir`` directories is copied below
+``autoinstall_templates_dir`` (into ``snippets/`` and ``jinja2/``) and registered as a
+:class:`~cobbler.items.template.Template` item. The name of the item is the old path, prefixed with ``snippets`` or
+``jinja2``, with every ``/`` replaced by ``:``:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Old file
+     - Name of the Template item
+   * - ``<autoinstall_snippets_dir>/orthos_autoinstall/boot_loader.xml``
+     - ``snippets:orthos_autoinstall:boot_loader.xml``
+   * - ``<jinja2_includedir>/common/network.j2``
+     - ``jinja2:common:network.j2``
+
+The migration writes one warning to ``cobbler.log`` that lists every renamed file as ``old path -> new name`` (the
+message starts with ``<number> snippet/jinja2-include file(s) were migrated to named Template records``). Keep this
+list, it is the complete mapping you need for the steps below. The old directories are not read by Cobbler anymore.
+
+Why this breaks installations
+-----------------------------
+
+Cobbler 4.0.0 looks up snippets and includes by the name of the Template item, not by a path in the file system. A
+reference that still uses the old path does not match any Template item anymore:
+
+* In a Cheetah template ``SNIPPET::orthos_autoinstall/boot_loader.xml`` is replaced by the line
+  ``# Error: no snippet data for orthos_autoinstall/boot_loader.xml``. Cobbler still renders the rest of the file, so
+  the result looks complete, but the content of the snippet is missing. For an AutoYaST file this means that every
+  section which is built from a snippet, for example the bootloader section, is empty.
+* In a Jinja2 template ``{% include "common/network.j2" %}`` fails and Cobbler returns the comment
+  ``# EXCEPTION OCCURRED DURING JINJA2 TEMPLATE PROCESSING`` instead of the file.
+
+Why this is not done automatically
+----------------------------------
+
+Updating the references means parsing and rewriting arbitrary Cheetah and Jinja2 syntax in all templates, including
+references that are built dynamically from variables. The risk of silently damaging a working template is higher than
+the benefit, so the migration only reports the mapping and leaves the change to the administrator.
+
+How to fix it
+-------------
+
+#. Take the list of renamed files from the migration warning in ``cobbler.log``.
+#. Search the template files below ``autoinstall_templates_dir`` for the old paths, for example with
+   ``grep -rn "SNIPPET::\|include" /var/lib/cobbler/templates``. Do not forget references inside the migrated snippets
+   and includes themselves, as they can include each other.
+#. Replace every reference with the new name:
+
+   * **Cheetah:** write ``$SNIPPET('<new name>')``. Do **not** use the ``SNIPPET::<new name>`` shorthand. It only
+     accepts the characters ``A-Z a-z 0-9 _ - / .`` and therefore ends at the first ``:`` of the new name. It would
+     look for a snippet called ``snippets``::
+
+        SNIPPET::orthos_autoinstall/boot_loader.xml
+        # becomes
+        $SNIPPET('snippets:orthos_autoinstall:boot_loader.xml')
+
+   * **Jinja2:** keep the ``include`` (or ``extends``) statement and only replace the name. The name is matched
+     exactly::
+
+        {% include "common/network.j2" %}
+        {# becomes #}
+        {% include "jinja2:common:network.j2" %}
+
+#. Refresh Cobbler's template cache, as templates are cached in memory after they were edited on disk::
+
+      cobbler template refresh
+
+#. Verify the result: fetch the autoinstallation file of a profile or system and check that it contains the content of
+   the snippets and no line starting with ``# Error: no snippet data``. The log should not contain
+   ``Requested Cheetah Snippet not found!`` anymore.
+
 Starting with 3.3.5
 ###################
 
