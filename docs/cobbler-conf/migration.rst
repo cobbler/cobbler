@@ -192,6 +192,58 @@ How to fix it
    the snippets and no line starting with ``# Error: no snippet data``. The log should not contain
    ``Requested Cheetah Snippet not found!`` anymore.
 
+.. _migration-distro-signatures:
+
+Manual step after the package upgrade: replace the distro signatures file
+=========================================================================
+
+.. warning::
+
+   Cobbler 4.0.0 and newer refuses to start with the ``distro_signatures.json`` of a 3.x installation. Replace the file
+   **before** the first start of the new ``cobblerd``.
+
+Symptoms
+--------
+
+``cobblerd`` exits during startup. ``cobbler.log`` (or the journal) shows::
+
+   ERROR | Failed to load signatures from "/var/lib/cobbler/distro_signatures.json"
+   libcobblersignatures.exceptions.SignaturesValidationError: Invalid data for OS breed 'redhat': The boot_loaders should be a dict.
+
+If the file is missing completely, the error is ``SignaturesImportError: Could not read signatures file``.
+
+Cause
+-----
+
+The format of the file changed between 3.3 and 4.0. Both package formats treat ``/var/lib/cobbler/distro_signatures.json``
+as a configuration file, so a copy that was modified locally, for example by ``cobbler signature update``, is **kept**
+during the package upgrade and the new file is stored next to it:
+
+* RPM (``%config(noreplace)``): the new file is saved as ``distro_signatures.json.rpmnew``.
+* DEB (conffile): ``dpkg`` asks whether to keep your version. If you keep it, the maintainer's version is saved as
+  ``distro_signatures.json.dpkg-dist``. With ``--force-confold`` or in non-interactive upgrades the old file is kept
+  without asking.
+
+If the file was never modified, the package replaces it and nothing has to be done.
+
+How to fix it
+-------------
+
+#. Stop ``cobblerd``, if it is running or restarting in a loop.
+#. Keep a copy of the old file, for example as ``distro_signatures.json.3x``.
+#. Install the new file. Use one of these sources:
+
+   * the ``.rpmnew`` or ``.dpkg-dist`` file from the upgrade, moved over ``distro_signatures.json``, or
+   * a download of the current file from the default of ``signature_url``
+     (``https://cobbler.github.io/libcobblersignatures/data/v3/distro_signatures.json``), stored at the path of
+     ``signature_path``.
+
+#. Check ``signature_url`` in ``settings.yaml``. If it is set to an old value such as
+   ``https://cobbler.github.io/signatures/3.0.x/latest.json``, remove the key so the default applies. Otherwise the next
+   ``cobbler signature update`` downloads a 3.x file again and ``cobblerd`` fails at the next start. See
+   :ref:`settings-ref` for both settings.
+#. Start ``cobblerd`` and make sure the error above is gone from the log.
+
 Starting with 3.3.5
 ###################
 
