@@ -724,6 +724,7 @@ def _reshape_interface_options(interface_dict: Dict[str, Any]) -> None:
     for old_key, new_key in (
         ("ip_address", "address"),
         ("netmask", "netmask"),
+        ("if_gateway", "default_gateway"),
         ("mtu", "mtu"),
         ("static_routes", "static_routes"),
     ):
@@ -736,6 +737,7 @@ def _reshape_interface_options(interface_dict: Dict[str, Any]) -> None:
     for old_key, new_key in (
         ("ipv6_address", "address"),
         ("ipv6_prefix", "prefix"),
+        ("ipv6_default_gateway", "default_gateway"),
         ("ipv6_secondaries", "secondaries"),
         ("ipv6_mtu", "mtu"),
     ):

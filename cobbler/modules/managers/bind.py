@@ -8,9 +8,9 @@ This is some of the code behind 'cobbler sync': it manages an ISC BIND nameserve
 # SPDX-FileCopyrightText: Michael DeHaan <michael.dehaan AT gmail>
 # SPDX-FileCopyrightText: John Eckersberg <jeckersb@redhat.com>
 
+import ipaddress
 import pathlib
 import re
-import socket
 import time
 from typing import TYPE_CHECKING, Dict, Iterable, List, Optional, Tuple, Union
 
@@ -221,20 +221,28 @@ class _BindManager(DnsManagerModule):
 
                 # if we are to manage ipmi hosts, add that too
                 if self.settings.bind_manage_ipmi:
-                    if system.power_address != "":
+                    if system.power.address != "":
                         power_address_is_ip = False
-                        # see if the power address is an IP
+                        power_address = ""
+                        # see if the power address is an IPv4 or IPv6 address. "ipaddress" is strict, in contrast to
+                        # "socket.inet_aton" which also accepts trailing garbage or integer/hex notations. The
+                        # normalized address is written to the zone, never the raw string. The record type (A or AAAA)
+                        # follows from the address when the zone is written.
                         try:
-                            socket.inet_aton(system.power_address)
-                            power_address_is_ip = True
-                        except socket.error:
+                            ipmi_ip = ipaddress.ip_address(system.power.address)
+                            power_address = str(ipmi_ip)
+                            # A scoped IPv6 address ("fe80::1%eth0") is parsed, but it is not valid in a zone file.
+                            power_address_is_ip = (
+                                getattr(ipmi_ip, "scope_id", None) is None
+                            )
+                        except ValueError:
                             power_address_is_ip = False
 
                         # if the power address is an IP, then add it to the DNS with the host suffix of "-ipmi"
                         # TODO: Perhpas the suffix can be configurable through settings?
                         if power_address_is_ip:
                             ipmi_host = host + "-ipmi"
-                            ipmi_ips: List[str] = [system.power_address]
+                            ipmi_ips: List[str] = [power_address]
                             try:
                                 zones[best_match][ipmi_host] = (
                                     ipmi_ips + zones[best_match][ipmi_host]

@@ -13,20 +13,20 @@ jobs:
           zypper in -y
           tar
           git
-          apache2-devel
-          cyrus-sasl-devel
-          python3-devel
           python3-pip
+          python3-setuptools
+          python3-setuptools_scm
           python3-wheel
-          python3-libvirt-python
-          python3-netifaces
+          python3-towncrier
       - name: Checkout
         # https://github.com/actions/checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - name: Mark directory as safe for Git
         run: git config --global --add safe.directory /__w/cobbler/cobbler
-      - name: Install towncrier
-        run: pip install --break-system-packages .[changelog]
+      # towncrier reads the version of the new release from the metadata of the installed cobbler package, which
+      # setuptools_scm derives from the git tags.
+      - name: Install the Cobbler package for its version
+        run: pip install --break-system-packages --no-build-isolation --no-deps .
       - name: Build changelog
         run: towncrier --yes
       - name: Create Pull Request
@@ -36,3 +36,4 @@ jobs:
           commit-message: "[Bot] Add changelog for new version"
           delete-branch: true
           title: "[Bot] Add changelog for new version"
+          labels: no changelog
