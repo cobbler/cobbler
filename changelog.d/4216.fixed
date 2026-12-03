@@ -1,0 +1,1 @@
+Fixed custom templates being ignored by the template tag search when lazy_start is enabled

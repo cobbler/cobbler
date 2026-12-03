@@ -16,6 +16,7 @@ from cobbler.items.menu import Menu
 from cobbler.items.profile import Profile
 from cobbler.items.repo import Repo
 from cobbler.items.system import System
+from cobbler.items.template import Template
 
 
 @pytest.fixture(scope="function", name="inmemory_api")
@@ -198,3 +199,37 @@ def test_inmemory(
 
     # Assert
     assert result
+
+
+def test_lazy_start_template_tags_index_after_restart(
+    inmemory_api: CobblerAPI, tmp_path: pathlib.Path
+):
+    """
+    Regression test: with ``lazy_start`` enabled, deserialized templates must be found by a tag search.
+    """
+    # Arrange
+    # pylint: disable=protected-access
+    inmemory_api.settings().autoinstall_templates_dir = str(tmp_path)
+    (tmp_path / "lazy_tag.j2").write_text("# tagged\n", encoding="UTF-8")
+    test_template = Template(
+        inmemory_api,
+        **{
+            "name": "lazy_tag_template",
+            "template_type": "jinja",
+            "uri": {"schema": "file", "path": "lazy_tag.j2"},
+            "tags": {"lazy-tag-test"},
+        },
+    )
+    inmemory_api.add_template(test_template)
+    # Simulate a restart
+    manager.CollectionManager.has_loaded = False
+    manager.CollectionManager.__shared_state = {}  # type: ignore[reportPrivateUsage]
+    inmemory_api._collection_mgr = manager.CollectionManager(inmemory_api)  # type: ignore[reportPrivateUsage]
+    inmemory_api._collection_mgr.deserialize()  # type: ignore[reportPrivateUsage]
+
+    # Act
+    result = inmemory_api.find_template(True, False, tags="lazy-tag-test")
+
+    # Assert
+    assert isinstance(result, list)
+    assert [item.name for item in result] == ["lazy_tag_template"]

@@ -565,6 +565,11 @@ class BaseItem(ABC):
             return
         item_dict = self.api.deserialize_item(self)
         self.from_dict(item_dict)
+        # Lazy stubs are only indexed by name; index the remaining properties now that the values are loaded.
+        if self.inmemory:
+            collection = self.api.get_items(self.COLLECTION_TYPE)
+            if self.uid in collection.listing:
+                collection.add_to_indexes(self)
 
     # Keys that other properties' setters resolve inheritance/validation against (e.g. a profile's
     # or system's ``boot_loaders`` setter looks at its parent/distro/profile to compute the set of
