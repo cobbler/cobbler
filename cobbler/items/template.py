@@ -17,7 +17,7 @@ V4.0.0:
 import copy
 import os
 import pathlib
-from typing import TYPE_CHECKING, Any, List, Set, Type, cast
+from typing import TYPE_CHECKING, Any, Dict, List, Set, Type, cast
 
 from cobbler import enums, validate
 from cobbler.cexceptions import CX
@@ -161,6 +161,33 @@ class Template(BaseItem):
         raise AttributeError(
             f'Could not retrieve "{property_name[0]}" with obj "{obj}!'
         )
+
+    def from_dict(self, dictionary: Dict[Any, Any]) -> None:
+        """
+        Modify this object to take on values in ``dictionary``.
+
+        The ``content`` key is not routed through the ``content`` setter, because that would write the (possibly empty
+        or outdated) stored value over the template file. The cache is read from the target instead, with the stored
+        value as fallback if the target is unreadable.
+
+        :param dictionary: This should contain all values which should be updated.
+        """
+        stored_content = None
+        if "content" in dictionary:
+            dictionary = dict(dictionary)
+            stored_content = dictionary.pop("content")
+        super().from_dict(dictionary)
+        if (
+            stored_content is None
+            or self._uri.schema == enums.TemplateSchema.IMPORTLIB.value
+        ):
+            return
+        try:
+            refreshed = bool(self._uri.path) and self.refresh_content()
+        except (OSError, KeyError):
+            refreshed = False
+        if not refreshed and isinstance(stored_content, str):
+            self.__content = stored_content
 
     def refresh_content(self) -> bool:
         """
