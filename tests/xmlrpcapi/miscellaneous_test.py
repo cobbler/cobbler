@@ -90,10 +90,10 @@ def test_extended_version(remote: CobblerXMLRPCInterface):
     result = remote.extended_version()
 
     # Assert Example Dict: {'builddate': 'Mon Feb 10 15:38:48 2020', 'gitdate': '?', 'gitstamp': '?', 'version':
-    #                       '4.0.2', 'version_tuple': [4, 0, 2]}
+    #                       '4.0.3', 'version_tuple': [4, 0, 3]}
     assert type(result) == dict
     assert type(result.get("version_tuple")) == list
-    assert [4, 0, 2] == result.get("version_tuple")
+    assert [4, 0, 3] == result.get("version_tuple")
 
 
 def test_find_items_paged(
@@ -605,7 +605,7 @@ def test_version(remote: CobblerXMLRPCInterface):
 
     # Assert
     # Will fail if the version is adjusted in pyproject.toml
-    assert result == pytest.approx(4.002)
+    assert result == pytest.approx(4.003)
 
 
 @pytest.mark.usefixtures(
