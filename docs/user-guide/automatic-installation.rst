@@ -265,7 +265,7 @@ good reason to let Cobbler manage your automatic installation files, though the 
 integration with legacy infrastructure, possibly including web apps that already generate automatic installation files.
 
 Templated automatic files are processed by the templating program/package Cheetah or Jinja. To learn more about
-templating in Cobbler please visit the corresponding page in our doucmentation: :ref:`templating`
+templating in Cobbler please visit the corresponding page in our documentation: :ref:`templating`
 
 Automatic installation snippets
 ###############################
@@ -307,7 +307,7 @@ There are different tools for debugging automatic installations. In general it i
 the output of the screen, since some important information may only be visible for a short amount of time. Examples are
 BMC (with IPMI SOL or HTML5 KVM), a dedicated serial console or a networked KVM.
 
-Here is a short list of some important stages during automatic installations and the most frequently occuring errors
+Here is a short list of some important stages during automatic installations and the most frequently occurring errors
 there:
 
 * Firmware/EFI:
@@ -329,6 +329,6 @@ there:
   * Cheetah templating errors
 * Installation:
   * Incorrect escaping (syntax errors)
-  * remote ressources unavailable
+  * remote resources unavailable
 * Reboot:
   * Loop due to enabled netboot

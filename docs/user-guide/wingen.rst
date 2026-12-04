@@ -89,7 +89,7 @@ UEFI Secure Boot (SB)
 
 For SB you can use ``ipxe-shimx64.efi`` (unsigned), ``ipxe.efi`` (unsigned) and ``wimboot`` (signed with a Microsoft
 key). Therefore, in this case, we will need our own keys in order to sign ``ipxe-shimx64.efi``, ``ipxe.efi`` and
-computer fimware with them.
+computer firmware with them.
 
 Creating Secure Boot Keys
 =========================
