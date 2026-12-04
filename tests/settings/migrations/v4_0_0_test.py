@@ -8,12 +8,16 @@ Tests for the Cobbler V4.0.0 settings migration.
 # SPDX-FileCopyrightText: Copyright SUSE LLC
 import glob
 import json
+import logging
 import os
 import pathlib
 import shutil
 import sqlite3
+import sys
 from typing import TYPE_CHECKING, Any, Dict
 
+import dns.exception
+import dns.name
 import pytest
 import yaml
 
@@ -22,6 +26,7 @@ from cobbler.settings.migrations import V4_0_0
 
 if TYPE_CHECKING:
     from pymongo.mongo_client import MongoClient
+    from pytest_mock import MockerFixture
 
     from cobbler.api import CobblerAPI
 
@@ -1444,3 +1449,176 @@ def test_schema_v4_0_0_default_settings_yaml_validates():
     assert shipped_settings["xmlrpc_host"] == "127.0.0.1"
     # The IPv6 loopback listener is additive and must default to "::1".
     assert shipped_settings["xmlrpc_bind_address_v6"] == "::1"
+
+
+def _prepare_migration_environment() -> None:
+    shutil.copy("/code/tests/test_data/V3_3_7/modules.conf", modules_conf_location)
+    shutil.copy(
+        "/code/tests/test_data/V3_3_7/mongodb.conf", "/etc/cobbler/mongodb.conf"
+    )
+    shutil.copy(
+        "/code/tests/test_data/V3_3_7/collections/systems/host.example.org.json",
+        "/var/lib/cobbler/collections/systems/host.example.org.json",
+    )
+
+
+def _legacy_nsupdate_settings(**overrides: Any) -> Dict[str, Any]:
+    with open(
+        "/code/tests/test_data/V3_3_7/settings.yaml", encoding="UTF-8"
+    ) as old_settings:
+        settings = yaml.safe_load(old_settings.read())
+    settings["nsupdate_enabled"] = True
+    settings["nsupdate_log"] = "/var/log/cobbler/custom-nsupdate.log"
+    settings["nsupdate_tsig_algorithm"] = "hmac-sha256"
+    settings["nsupdate_tsig_key"] = ["cobbler_update_key", "c2VjcmV0"]
+    settings.update(overrides)
+    return settings
+
+
+def test_migrate_v4_0_0_nsupdate_global_tsig_key(mocker: "MockerFixture"):
+    """
+    The global ``nsupdate_tsig_key``/``nsupdate_tsig_algorithm`` must become an ``nsupdate_tsig`` entry for the primary
+    nameserver of the zones of the systems, and ``nsupdate_log`` must be dropped without failing the migration.
+    """
+    # Arrange
+    old_settings_dict = _legacy_nsupdate_settings()
+    _prepare_migration_environment()
+    lookup = mocker.patch.object(
+        V4_0_0, "_find_soa_master", return_value="ns1.example.org."
+    )
+
+    # Act
+    new_settings = V4_0_0.migrate(old_settings_dict)
+
+    # Assert
+    for removed_key in ("nsupdate_log", "nsupdate_tsig_algorithm", "nsupdate_tsig_key"):
+        assert removed_key not in new_settings
+    assert new_settings["nsupdate_enabled"] is True
+    assert new_settings["nsupdate_tsig"] == {
+        "ns1.example.org.": {
+            "algorithm": "hmac-sha256",
+            "key": ["cobbler_update_key", "c2VjcmV0"],
+        }
+    }
+    looked_up = [call.args[0] for call in lookup.call_args_list]
+    assert "host.example.org." in looked_up
+    assert "5.1.168.192.in-addr.arpa." in looked_up
+
+
+def test_migrate_v4_0_0_nsupdate_lookup_failure_logs_error(
+    mocker: "MockerFixture", caplog: pytest.LogCaptureFixture
+):
+    """
+    If the nameserver lookup fails the migration must still succeed, drop the old keys and log an error that does not
+    contain the key secret.
+    """
+    # Arrange
+    old_settings_dict = _legacy_nsupdate_settings()
+    _prepare_migration_environment()
+    mocker.patch.object(V4_0_0, "_find_soa_master", side_effect=dns.exception.Timeout())
+
+    # Act
+    new_settings = V4_0_0.migrate(old_settings_dict)
+
+    # Assert
+    assert "nsupdate_tsig_key" not in new_settings
+    assert "nsupdate_tsig" not in new_settings
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert any("cobbler_update_key" in message for message in errors)
+    assert "c2VjcmV0" not in caplog.text
+
+
+def test_migrate_v4_0_0_nsupdate_without_dnspython_logs_error(
+    mocker: "MockerFixture", caplog: pytest.LogCaptureFixture
+):
+    """
+    Without the optional ``dnspython`` dependency the migration must still succeed, drop the old keys and log an error.
+    """
+    # Arrange
+    old_settings_dict = _legacy_nsupdate_settings()
+    _prepare_migration_environment()
+    mocker.patch.dict(sys.modules, {"dns.resolver": None})
+    lookup = mocker.patch.object(V4_0_0, "_find_soa_master")
+
+    # Act
+    new_settings = V4_0_0.migrate(old_settings_dict)
+
+    # Assert
+    lookup.assert_not_called()
+    assert "nsupdate_tsig_key" not in new_settings
+    assert "nsupdate_tsig" not in new_settings
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert any("dnspython" in message for message in errors)
+    assert "c2VjcmV0" not in caplog.text
+
+
+def test_migrate_v4_0_0_nsupdate_disabled_skips_lookup(
+    mocker: "MockerFixture", caplog: pytest.LogCaptureFixture
+):
+    """
+    With nsupdate disabled no DNS lookup is done; the unused key is dropped with a warning.
+    """
+    # Arrange
+    old_settings_dict = _legacy_nsupdate_settings(nsupdate_enabled=False)
+    _prepare_migration_environment()
+    lookup = mocker.patch.object(V4_0_0, "_find_soa_master")
+
+    # Act
+    new_settings = V4_0_0.migrate(old_settings_dict)
+
+    # Assert
+    lookup.assert_not_called()
+    assert "nsupdate_tsig_key" not in new_settings
+    assert "nsupdate_tsig" not in new_settings
+    assert "cobbler_update_key" in caplog.text
+    assert "c2VjcmV0" not in caplog.text
+
+
+def test_migrate_v4_0_0_nsupdate_defaults_are_silent(
+    mocker: "MockerFixture", caplog: pytest.LogCaptureFixture
+):
+    """
+    Settings that never configured a global TSIG key (the old defaults) must migrate without lookup, warning or error.
+    """
+    # Arrange
+    old_settings_dict = _legacy_nsupdate_settings(
+        nsupdate_enabled=True,
+        nsupdate_log="/var/log/cobbler/nsupdate.log",
+        nsupdate_tsig_algorithm="hmac-sha512",
+        nsupdate_tsig_key=[],
+    )
+    _prepare_migration_environment()
+    lookup = mocker.patch.object(V4_0_0, "_find_soa_master")
+
+    # Act
+    new_settings = V4_0_0.migrate(old_settings_dict)
+
+    # Assert
+    lookup.assert_not_called()
+    assert "nsupdate_tsig_key" not in new_settings
+    assert "nsupdate_tsig" not in new_settings
+    assert "nsupdate" not in caplog.text.lower()
+
+
+def test_migrate_v4_0_0_find_soa_master(mocker: "MockerFixture"):
+    """
+    The primary nameserver is the SOA master of the zone that the name belongs to, as FQDN with trailing dot.
+    """
+    # Arrange
+    resolver = mocker.MagicMock()
+    resolver.resolve.return_value = [
+        mocker.MagicMock(mname=dns.name.from_text("ns1.example.org."))
+    ]
+    zone_for_name = mocker.patch(
+        "dns.resolver.zone_for_name", return_value=dns.name.from_text("example.org.")
+    )
+
+    # Act
+    result = V4_0_0._find_soa_master("host.example.org.", resolver)  # type: ignore[reportPrivateUsage]
+
+    # Assert
+    assert result == "ns1.example.org."
+    zone_for_name.assert_called_once_with(
+        dns.name.from_text("host.example.org."), resolver=resolver
+    )
+    resolver.resolve.assert_called_once_with(dns.name.from_text("example.org."), "SOA")

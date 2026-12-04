@@ -9,6 +9,7 @@ Migration from V3.3.7 to V4.0.0
 import configparser
 import datetime
 import glob
+import ipaddress
 import json
 import logging
 import os
@@ -27,6 +28,7 @@ from schema import Optional, Or, Schema, SchemaError  # type: ignore
 from cobbler.settings.migrations import V3_3_7, helper
 
 if TYPE_CHECKING:
+    import dns.resolver
     from pymongo.database import Database
     from pymongo.mongo_client import MongoClient
 
@@ -503,6 +505,9 @@ def migrate(settings: Dict[str, Any]) -> Dict[str, Any]:
     boot_loader_conf_template_dir = settings.pop("boot_loader_conf_template_dir")
     autoinstall_snippets_dir = settings.pop("autoinstall_snippets_dir")
     settings.pop("windows_template_dir", None)
+    legacy_nsupdate_tsig = _pop_legacy_nsupdate_settings(settings)
+    if legacy_nsupdate_tsig is not None:
+        settings[_LEGACY_NSUPDATE_TSIG_KEY] = legacy_nsupdate_tsig
 
     # These two are not popped (they still exist in the V4.0.0 schema), but they may be
     # dropped later on by key_drop_if_default() if they equal their defaults - capture
@@ -610,6 +615,9 @@ def migrate(settings: Dict[str, Any]) -> Dict[str, Any]:
         autoinstall_templates_dir,
         default_template_type,
     )
+    if _LEGACY_NSUPDATE_TSIG_KEY in settings:
+        # No collection data was present, so there were no names to look the nameservers up for.
+        _migrate_nsupdate_tsig([], settings)
 
     # Drop defaults
     # pylint: disable-next=import-outside-toplevel
@@ -631,6 +639,154 @@ def migrate(settings: Dict[str, Any]) -> Dict[str, Any]:
             include_directory.rmdir()
 
     return normalize(settings)
+
+
+# Carries the V3.3 global TSIG key from migrate() to the collection pipeline, which knows the DNS names to look up.
+_LEGACY_NSUPDATE_TSIG_KEY = "_legacy_nsupdate_tsig"
+
+
+def _pop_legacy_nsupdate_settings(
+    settings: Dict[str, Any],
+) -> TOptional[Dict[str, Any]]:
+    """
+    Remove the V3.3 ``nsupdate_log``, ``nsupdate_tsig_algorithm`` and ``nsupdate_tsig_key`` settings, which no longer
+    exist in V4.0.0.
+
+    :param settings: The settings dict being migrated.
+    :return: The global TSIG key as ``{"algorithm": ..., "key": [name, secret]}``, or ``None`` if no key has to be
+             migrated.
+    """
+    settings.pop("nsupdate_log", None)
+    algorithm = settings.pop("nsupdate_tsig_algorithm", "hmac-sha512")
+    key = settings.pop("nsupdate_tsig_key", [])
+    if not key:
+        return None
+    if not settings.get("nsupdate_enabled", False):
+        logger.warning(
+            'The global nsupdate TSIG key "%s" was not migrated because nsupdate is disabled. Configure '
+            '"nsupdate_tsig" before enabling it.',
+            key[0],
+        )
+        return None
+    if len(key) != 2:
+        logger.error(
+            "The global nsupdate TSIG key is invalid (expected a key name and a secret) and was not migrated. "
+            'Configure "nsupdate_tsig" manually.'
+        )
+        return None
+    return {"algorithm": algorithm, "key": list(key)}
+
+
+def _find_soa_master(name: str, resolver: "dns.resolver.Resolver") -> str:
+    """
+    Look up the primary nameserver of the zone that ``name`` belongs to, like the nsupdate modules do at update time.
+
+    :param name: The DNS name to find the zone for.
+    :param resolver: The resolver to use.
+    :return: The FQDN of the SOA master nameserver, with trailing dot.
+    :raises dns.exception.DNSException: If the zone or its SOA record cannot be determined.
+    """
+    # pylint: disable-next=import-outside-toplevel
+    import dns.name
+    import dns.resolver
+
+    zone = dns.resolver.zone_for_name(dns.name.from_text(name), resolver=resolver)
+    return resolver.resolve(zone, "SOA")[0].mname.to_text()  # type: ignore
+
+
+def _legacy_nsupdate_names(work_dir: str) -> List[str]:
+    """
+    Collect the DNS names that the nsupdate modules update for the legacy systems in ``work_dir``: the ``dns_name`` of
+    each interface and the reverse pointer of each of its IP addresses.
+    """
+    names: List[str] = []
+    for system_file in sorted(glob.glob(os.path.join(work_dir, "systems", "*.json"))):
+        with open(system_file, encoding="UTF-8") as _f:
+            system = json.loads(_f.read())
+        for interface in system.get("interfaces", {}).values():
+            dns_name = interface.get("dns_name", "")
+            addresses = [
+                interface.get("ip_address", ""),
+                interface.get("ipv6_address", ""),
+                *interface.get("ipv6_secondaries", []),
+            ]
+            if "." not in dns_name or not any(addresses[:2]):
+                continue
+            names.append(dns_name + ".")
+            for address in addresses:
+                if address:
+                    try:
+                        names.append(
+                            ipaddress.ip_address(address).reverse_pointer + "."
+                        )
+                    except ValueError:
+                        continue
+    return names
+
+
+def _migrate_nsupdate_tsig(names: List[str], settings: Dict[str, Any]) -> None:
+    """
+    Convert the V3.3 global TSIG key into the per-nameserver ``nsupdate_tsig`` mapping. The global key was used for the
+    nameserver of every zone, so it is assigned to the primary nameserver of each zone that ``names`` belong to.
+
+    Failures are logged as errors: the old key is dropped in any case, because V4.0.0 has no place to keep it.
+
+    :param names: The fully qualified DNS names that are updated.
+    :param settings: The settings dict being migrated, which holds the legacy key under ``_LEGACY_NSUPDATE_TSIG_KEY``.
+    """
+    legacy_key = settings.pop(_LEGACY_NSUPDATE_TSIG_KEY)
+    try:
+        # pylint: disable-next=import-outside-toplevel
+        import dns.exception
+        import dns.resolver
+    except ImportError:
+        logger.error(
+            'The global nsupdate TSIG key "%s" could not be migrated to "nsupdate_tsig", because the optional '
+            'dependency "dnspython" is not installed. Install it or configure "nsupdate_tsig" manually, otherwise '
+            "dynamic DNS updates are skipped.",
+            legacy_key["key"][0],
+        )
+        return
+    resolver = dns.resolver.Resolver()
+    masters: Dict[str, Dict[str, Any]] = {}
+    failed: List[str] = []
+    for name in dict.fromkeys(names):
+        try:
+            masters[_find_soa_master(name, resolver)] = legacy_key
+        except dns.exception.DNSException as error:
+            logger.debug(
+                "nsupdate: looking up the primary nameserver of %s failed: %s",
+                name,
+                error,
+            )
+            failed.append(name)
+    if failed:
+        logger.error(
+            "Could not determine the primary nameserver for %d DNS name(s), e.g. %s. Their zones need an entry in "
+            '"nsupdate_tsig" to be updated.',
+            len(failed),
+            ", ".join(failed[:3]),
+        )
+    if not masters:
+        logger.error(
+            'The global nsupdate TSIG key "%s" could not be migrated to "nsupdate_tsig", because no nameserver was '
+            'found. Configure "nsupdate_tsig" manually, otherwise dynamic DNS updates are skipped.',
+            legacy_key["key"][0],
+        )
+        return
+    settings["nsupdate_tsig"] = masters
+
+
+def migrate_cobbler_nsupdate_tsig(work_dir: str, settings: Dict[str, Any]) -> None:
+    """
+    Migrate the global nsupdate TSIG key (see :func:`_migrate_nsupdate_tsig`) using the names of the systems in
+    ``work_dir``. Must run before the interfaces are split off the systems.
+
+    :param work_dir: A directory shaped like a Cobbler "collections" directory with legacy (V3.3.7) items.
+    :param settings: The settings dict being migrated.
+    """
+    if _LEGACY_NSUPDATE_TSIG_KEY in settings:
+        _migrate_nsupdate_tsig(_legacy_nsupdate_names(work_dir), settings)
 
 
 def migrate_cobbler_collections(collections_dir: str) -> None:
@@ -1239,6 +1395,7 @@ def _run_collection_pipeline(
     for extra_dir in NEW_COLLECTION_TYPES:
         os.makedirs(os.path.join(work_dir, extra_dir), exist_ok=True)
 
+    migrate_cobbler_nsupdate_tsig(work_dir, settings)
     migrate_cobbler_uid_references(work_dir)
     migrate_cobbler_item_options(work_dir)
     migrate_cobbler_collections(work_dir)
