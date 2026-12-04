@@ -1,1 +1,0 @@
-Made the shell scripts POSIX compatible so they run under any POSIX shell instead of requiring bash
