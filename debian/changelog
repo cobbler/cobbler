@@ -1,3 +1,9 @@
+cobbler (4.0.3) unstable; urgency=low
+
+  * Bugfix release, see the changelog for details
+
+ --  Enno Gotthold <enno@4seul.de>  Thu, 03 Dec 2026 12:00:00 +0100
+
 cobbler (4.0.2) unstable; urgency=low
 
   * Bugfix release, see the changelog for details

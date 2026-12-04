@@ -180,6 +180,14 @@ cobbler.settings.migrations.V4\_0\_2 module
    :show-inheritance:
    :undoc-members:
 
+cobbler.settings.migrations.V4\_0\_3 module
+-------------------------------------------
+
+.. automodule:: cobbler.settings.migrations.V4_0_3
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 cobbler.settings.migrations.helper module
 -----------------------------------------
 

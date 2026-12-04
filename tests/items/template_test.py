@@ -118,3 +118,51 @@ def test_to_dict_includes_non_empty_content(
 
     # Assert
     assert result["content"] == "# real content\n"
+
+
+def test_from_dict_does_not_write_stored_content_to_file(
+    cobbler_api: CobblerAPI, tmp_path: pathlib.Path
+):
+    """
+    Regression test: loading a record must not write the stored ``content`` back to the template file.
+    """
+    # Arrange
+    relative_path = "test_from_dict_no_writeback.j2"
+    cobbler_api.settings().autoinstall_templates_dir = str(tmp_path)
+    (tmp_path / relative_path).write_text("# current on disk\n", encoding="UTF-8")
+    record = {
+        "uri": {"schema": enums.TemplateSchema.FILE.value, "path": relative_path},
+        "content": "# stale stored content\n",
+    }
+
+    # Act
+    test_template = Template(cobbler_api)
+    test_template.from_dict(record)
+
+    # Assert
+    assert (tmp_path / relative_path).read_text(
+        encoding="UTF-8"
+    ) == "# current on disk\n"
+    assert test_template.content == "# current on disk\n"
+
+
+def test_from_dict_empty_stored_content_does_not_truncate_file(
+    cobbler_api: CobblerAPI, tmp_path: pathlib.Path
+):
+    """
+    Regression test: loading a record with empty ``content`` must not truncate the template file.
+    """
+    # Arrange
+    relative_path = "test_from_dict_no_truncate.j2"
+    cobbler_api.settings().autoinstall_templates_dir = str(tmp_path)
+    (tmp_path / relative_path).write_text("# keep me\n", encoding="UTF-8")
+    record = {
+        "uri": {"schema": enums.TemplateSchema.FILE.value, "path": relative_path},
+        "content": "",
+    }
+
+    # Act
+    Template(cobbler_api, **record)
+
+    # Assert
+    assert (tmp_path / relative_path).read_text(encoding="UTF-8") == "# keep me\n"
