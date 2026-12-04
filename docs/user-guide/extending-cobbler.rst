@@ -14,7 +14,7 @@ About
 =====
 
 Cobbler triggers provide a way to tie user-defined actions to certain Cobbler commands -- for instance, to provide
-additional logging, integration with apps like Puppet or cfengine, set up SSH keys, tieing in with a DNS server
+additional logging, integration with apps like Puppet or cfengine, set up SSH keys, tying in with a DNS server
 configuration script, or for some other purpose.
 
 Cobbler Triggers should be Python modules written using the low-level Python API for maximum speed, but could also be
