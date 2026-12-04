@@ -268,7 +268,7 @@ iPXE boot can be enabled on a profile or system basis.
 
     cobbler system edit --name some-esxi-host --enable-ipxe=true
 
-After enabling iPXE, you shoud see a different DHCP configuration for the host.
+After enabling iPXE, you should see a different DHCP configuration for the host.
 
 .. code-block:: text
 

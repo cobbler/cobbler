@@ -97,4 +97,4 @@ Options
     The location of the Cobbler configuration file.
 
 --disable-automigration
-    If given, do no execute automigration from older settings filles to the most recent.
+    If given, do no execute automigration from older settings files to the most recent.
