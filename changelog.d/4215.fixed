@@ -1,1 +1,0 @@
-Fixed template files being truncated or reverted to outdated content when Cobbler loads a template record at startup

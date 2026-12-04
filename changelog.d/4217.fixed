@@ -1,1 +1,0 @@
-Fixed the migration to 4.0.0 failing on the removed nsupdate_log, nsupdate_tsig_algorithm and nsupdate_tsig_key settings; the global TSIG key is now converted into nsupdate_tsig
