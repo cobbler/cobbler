@@ -1,4 +1,4 @@
-#!/usr/bin/bash
+#!/bin/sh
 
 sudo mkdir -p /etc/systemd/system/docker.service.d
 sudo tee /etc/systemd/system/docker.service.d/override.conf >/dev/null <<EOT

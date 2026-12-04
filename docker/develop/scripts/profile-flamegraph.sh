@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # Records a py-spy flamegraph for a pytest invocation, meant to be run inside the
 # dev container (see docker/tests/compose.yml / CLAUDE.md).
 #
@@ -15,7 +15,7 @@
 # periodically records the Python call stack, with negligible overhead on the
 # profiled code. No source changes or instrumentation are required.
 
-set -euo pipefail
+set -eu
 
 if [ "$#" -lt 2 ]; then
     echo "Usage: $0 <output.svg> <pytest-args...>" >&2
