@@ -947,11 +947,12 @@ def test_compare_version_gt(test_input_v1, test_input_v2, expected_output, error
 def test_kopts_overwrite():
     # Arrange
     distro_breed = "suse"
+    distro_version = "sles15sp6"
     system_name = "kopts_test_system"
     kopts = {"textmode": False, "text": True}
 
     # Act
-    utils.kopts_overwrite(kopts, "servername", distro_breed, system_name)
+    utils.kopts_overwrite(kopts, "servername", distro_breed, distro_version, system_name)
 
     # Assert
     assert "textmode" in kopts
