@@ -91,7 +91,6 @@ def test_run_hg(mocker: "MockerFixture"):
         mocker.call(["hg", "init"], shell=False),
         mocker.call(["hg", "add collections"], shell=False),
         mocker.call(["hg", "add templates"], shell=False),
-        mocker.call(["hg", "add snippets"], shell=False),
         mocker.call(
             [
                 "hg",

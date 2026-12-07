@@ -1,0 +1,1 @@
+Fixed incorrectly attempting to add the "snippets" folder to the list of changed files to commit

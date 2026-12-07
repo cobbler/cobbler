@@ -58,7 +58,6 @@ def run(api: "CobblerAPI", args: Any):
         # FIXME: If we know the remote user of an XMLRPC call use them as the author
         utils.subprocess_call(["git", "add", "--all", "collections"], shell=False)
         utils.subprocess_call(["git", "add", "--all", "templates"], shell=False)
-        utils.subprocess_call(["git", "add", "--all", "snippets"], shell=False)
         utils.subprocess_call(
             ["git", "commit", "-m", "API update", "--author", author], shell=False
         )
@@ -82,7 +81,6 @@ def run(api: "CobblerAPI", args: Any):
         # FIXME: If we know the remote user of an XMLRPC call use them as the user
         utils.subprocess_call(["hg", "add collections"], shell=False)
         utils.subprocess_call(["hg", "add templates"], shell=False)
-        utils.subprocess_call(["hg", "add snippets"], shell=False)
         utils.subprocess_call(
             ["hg", "commit", "-m", "API update", "--user", author], shell=False
         )
