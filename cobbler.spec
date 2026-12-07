@@ -120,7 +120,7 @@
 %global __python %{__python3}
 
 Name:           cobbler
-Version:        4.0.3
+Version:        4.0.4
 Release:        1%{?dist}
 Summary:        Boot server configurator
 URL:            https://cobbler.github.io/
