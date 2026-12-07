@@ -76,6 +76,40 @@ def test_migrate_v4_0_0():
     assert "interfaces" not in migrated_system
 
 
+@pytest.mark.parametrize(
+    "missing_keys",
+    [
+        ["jinja2_includedir"],
+        ["iso_template_dir"],
+        ["jinja2_includedir", "iso_template_dir"],
+    ],
+)
+def test_migrate_v4_0_0_optional_template_dirs_missing(missing_keys: list[str]):
+    """
+    The V3.3.x schema declares ``jinja2_includedir`` and ``iso_template_dir`` as optional with defaults, so the
+    migration must succeed when they are absent from the settings.
+    """
+    # Arrange
+    with open(
+        "/code/tests/test_data/V3_3_7/settings.yaml", encoding="UTF-8"
+    ) as old_settings:
+        old_settings_dict = yaml.safe_load(old_settings.read())
+    for key in missing_keys:
+        del old_settings_dict[key]
+    shutil.copy("/code/tests/test_data/V3_3_7/modules.conf", modules_conf_location)
+    shutil.copy(
+        "/code/tests/test_data/V3_3_7/mongodb.conf", "/etc/cobbler/mongodb.conf"
+    )
+
+    # Act
+    new_settings = V4_0_0.migrate(old_settings_dict)
+
+    # Assert
+    assert V4_0_0.validate(new_settings)
+    for key in missing_keys:
+        assert key not in new_settings
+
+
 def test_migrate_v4_0_0_modules_conf_propagation():
     """
     Regression test: the modules.conf migration used to accidentally re-read the
