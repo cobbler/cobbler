@@ -106,6 +106,9 @@ def test_input_boolean(testinput: Any, expected_exception: Any, expected_result:
         ({}, pytest.raises(TypeError), 0),
         (-5, does_not_raise(), -5),
         (0.5, does_not_raise(), 0),
+        (float("inf"), pytest.raises(TypeError), 0),
+        (float("-inf"), pytest.raises(TypeError), 0),
+        (float("nan"), pytest.raises(TypeError), 0),
     ],
 )
 def test_input_int(testinput: Any, expected_exception: Any, expected_result: int):

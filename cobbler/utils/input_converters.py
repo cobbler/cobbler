@@ -137,7 +137,7 @@ def input_int(value: Union[str, int, float]) -> int:
     if isinstance(value, (str, float)):
         try:
             converted_value = int(value)
-        except ValueError as value_error:
+        except (ValueError, OverflowError) as value_error:
             raise TypeError(error_message) from value_error
         if not isinstance(converted_value, int):  # type: ignore
             raise TypeError(error_message)
