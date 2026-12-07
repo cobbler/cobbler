@@ -95,8 +95,8 @@ class BaseItem(ABC):
     @classmethod
     def __find_compare(
         cls,
-        from_search: Union[str, List[Any], Dict[Any, Any], bool],
-        from_obj: Union[str, List[Any], Dict[Any, Any], bool],
+        from_search: Union[str, List[Any], Dict[Any, Any], bool, int, float],
+        from_obj: Union[str, List[Any], Dict[Any, Any], bool, int, float],
     ) -> bool:
         """
         Only one of the two parameters shall be given in this method. If you give both ``from_obj`` will be preferred.
@@ -108,6 +108,18 @@ class BaseItem(ABC):
                            intelligently.
         """
         del cls
+
+        # XML-RPC clients can send numbers and booleans as well as strings. Compare the search value as a string.
+        if isinstance(from_search, (bool, int, float)):
+            from_search = str(from_search)
+
+        if isinstance(from_obj, (int, float)) and not isinstance(from_obj, bool):
+            if not isinstance(from_search, str):
+                return False
+            try:
+                return from_obj == type(from_obj)(from_search)
+            except ValueError:
+                return False
 
         if isinstance(from_obj, str):
             # FIXME: fnmatch is only used for string to string comparisons which should cover most major usage, if
@@ -508,7 +520,7 @@ class BaseItem(ABC):
         data = self.to_dict()
         for key, value in list(kwargs.items()):
             # Allow ~ to negate the compare
-            if value is not None and value.startswith("~"):
+            if isinstance(value, str) and value.startswith("~"):
                 res = not self.find_match_single_key(data, key, value[1:], no_errors)
             else:
                 res = self.find_match_single_key(data, key, value, no_errors)
