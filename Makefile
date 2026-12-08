@@ -19,7 +19,7 @@ NAME=$(shell basename $(CURDIR))
 VERSION:=$(shell python3 -m setuptools_scm | grep -Po '^[0-9]+\.[0-9]+\.[0-9]+')
 TOP_DIR:=$(shell pwd)
 DESTDIR=/
-SYSTESTS="basic_test or import_test or settings_cli_test or svc_test"
+SYSTESTS="basic_test or import_test or scm_track_git_test or settings_cli_test or svc_test"
 
 prefix=devinstall
 

@@ -89,6 +89,7 @@ jobs:
             buildiso_test,
             concurrency_test,
             import_test,
+            scm_track_git_test,
             settings_cli_test,
             svc_test,
           ]
