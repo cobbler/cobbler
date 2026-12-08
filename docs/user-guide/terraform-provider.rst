@@ -165,7 +165,7 @@ files **symlinked** from the root: ``versions.tf``, ``variables.tf``. ``.terrafo
    ├── variables.tf -> ../../variables.tf
    └── versions.tf -> ../../versions.tf
 
-The files ``terraform.tfstate`` and ``terraform.tfstate.backup`` are the state files once Terraform has run succesfully.
+The files ``terraform.tfstate`` and ``terraform.tfstate.backup`` are the state files once Terraform has run successfully.
 
 File ``versions.tf``
 ~~~~~~~~~~~~~~~~~~~~~

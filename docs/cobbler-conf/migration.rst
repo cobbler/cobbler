@@ -423,7 +423,7 @@ Starting with 3.3.0
 - The ``settings.d`` directory (``/etc/cobbler/settings.d/``) was deprecated and will be removed in the future.
 
 - There is a new CLI tool called ``cobbler-settings`` which can be used to validate and migrate settings files from
-  differente versions and to modify keys in the current settings file. Have a look at the migration matrix in the next
+  different versions and to modify keys in the current settings file. Have a look at the migration matrix in the next
   paragraph to see the supported migration paths. Furthermore the auto migration feature can be enabled or disabled.
 
 - A new settings auto migration feature was implemented which automatically updates the settings when installing a new

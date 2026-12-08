@@ -228,7 +228,7 @@ bootloaders_modules
 A list of all modules "cobbler mkloaders" includes when building grub loaders. Typically, a grub loader uses the modules
 for PXE or HTTP Boot.
 
-default: Omited for readablity, please refer to the `settings.yaml` file in our GitHub repository.
+default: Omitted for readability, please refer to the `settings.yaml` file in our GitHub repository.
 
 bootloaders_formats
 ###################
@@ -247,7 +247,7 @@ This is a mapping that has the following structure:
 The keys ``extra_modules``, ``mod_dir`` and ``use_secure_boot_grub`` are optional. Under normal circumstances this
 setting does not need adjustments.
 
-default: Omited for readablity, please refer to the `settings.yaml` file in our GitHub repository.
+default: Omitted for readability, please refer to the `settings.yaml` file in our GitHub repository.
 
 grubconfig_dir
 ##############
@@ -400,7 +400,7 @@ default_virt_bridge
 ###################
 
 For libvirt based installs in Koan, if no virt-bridge is specified, which bridge do we try?  For defauit libvirt NAT
-nework use "virbr0".  For bridged networks, use bridge device name (e.g. "br0").  This can be overridden on a
+network use "virbr0".  For bridged networks, use bridge device name (e.g. "br0").  This can be overridden on a
 per-profile basis or at the Koan command line though this saves typing to just set it here to the most common option.
 
 default: ``virbr0``
