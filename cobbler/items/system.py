@@ -1009,6 +1009,9 @@ class System(BootableItem):
         if self._autoinstall == "":
             return None
         autoinstall = self._resolve(["autoinstall"])
+        if autoinstall is None or autoinstall == "":
+            # Empty autoinstall means an interactive installation.
+            return None
         if validate.validate_uuid(autoinstall):
             search_result = self.api.find_template(False, False, uid=autoinstall)
         elif hasattr(autoinstall, "TYPE_NAME"):

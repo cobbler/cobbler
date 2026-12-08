@@ -5,13 +5,15 @@ with each other.
 
 import pathlib
 import shutil
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 from unittest.mock import MagicMock
 
 import pytest
 
 from cobbler.actions import sync
 from cobbler.api import CobblerAPI
+from cobbler.items.distro import Distro
+from cobbler.items.profile import Profile
 from cobbler.items.system import System
 
 if TYPE_CHECKING:
@@ -285,6 +287,27 @@ def test_run_copies_distro_to_webdir_for_in_httpd(
     # Assert
     copy_single_distro_files.assert_called_once()
     write_templates.assert_called_once()
+
+
+def test_add_single_distro_with_empty_autoinstall_default(
+    cobbler_api: CobblerAPI,
+    create_distro: Callable[[], Distro],
+    create_profile: Callable[..., Profile],
+):
+    """
+    Test that syncing a distro works if the default ``autoinstall`` from the settings is an empty string (interactive
+    installations by default). Syncing a distro (which happens when it is edited) cascades to its profiles and rebuilds
+    the boot menus, which resolves the inherited ``autoinstall`` for the kernel command line.
+    """
+    # Arrange
+    cobbler_api.settings().autoinstall = ""
+    test_distro = create_distro()
+    # Adding a profile already syncs it including the menus.
+    create_profile(test_distro.uid)
+    test_sync = cobbler_api.get_sync()
+
+    # Act & Assert
+    test_sync.add_single_distro(test_distro)
 
 
 @pytest.mark.skip("TODO")

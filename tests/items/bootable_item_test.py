@@ -3,6 +3,7 @@ Test module that asserts that generic Cobbler BootableItem functionality is work
 """
 
 import os
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Callable, Dict, Optional
 
 import pytest
@@ -336,6 +337,53 @@ def test_serialize(cobbler_api: CobblerAPI):
     assert titem.remote_boot_kernel == kernel_url
     assert titem.remote_grub_kernel.startswith("(http,")
     assert "remote_grub_kernel" not in result
+
+
+def test_resolve_enum_from_settings(cobbler_api: CobblerAPI):
+    """
+    Test that an inherited enum is resolved from the settings if no parent provides a value.
+    """
+    # Arrange
+    cobbler_api.settings().default_virt_type = "kvm"
+    test_profile = Profile(cobbler_api)
+
+    # Act
+    result = test_profile.virt.type
+
+    # Assert
+    assert result == enums.VirtType.KVM
+
+
+def test_resolve_enum_not_found_raises(cobbler_api: CobblerAPI):
+    """
+    Test that resolving an inherited enum raises an AttributeError if neither the parent nor the settings provide a
+    value. The "not found" case must not be confused with a legitimate ``None`` value.
+    """
+    # Arrange
+    test_profile = Profile(cobbler_api)
+    test_profile._no_such_enum = [  # type: ignore[attr-defined]
+        SimpleNamespace(value=enums.VALUE_INHERITED)
+    ]
+
+    # Act & Assert
+    with pytest.raises(AttributeError):
+        test_profile._resolve_enum(  # type: ignore[reportPrivateUsage]
+            ["no_such_enum"], enums.VirtType
+        )
+
+
+def test_resolve_not_found_raises(cobbler_api: CobblerAPI):
+    """
+    Test that resolving an inherited value raises an AttributeError if neither the parent nor the settings provide a
+    value.
+    """
+    # Arrange
+    test_profile = Profile(cobbler_api)
+    test_profile._no_such_value = enums.VALUE_INHERITED  # type: ignore[attr-defined]
+
+    # Act & Assert
+    with pytest.raises(AttributeError):
+        test_profile._resolve(["no_such_value"])  # type: ignore[reportPrivateUsage]
 
 
 def test_inheritance(

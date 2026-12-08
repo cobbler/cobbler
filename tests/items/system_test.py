@@ -195,6 +195,69 @@ def test_autoinstall(cobbler_api: CobblerAPI):
     assert system.autoinstall is None
 
 
+def test_autoinstall_inherited_from_profile_without_template(
+    cobbler_api: CobblerAPI,
+    create_distro: Callable[[], Distro],
+    create_profile: Callable[..., Profile],
+    create_system: Callable[..., System],
+):
+    """
+    Test that a system inheriting ``autoinstall`` from a profile with an empty autoinstall (interactive installation)
+    resolves to ``None`` instead of raising an AttributeError.
+    """
+    # Arrange
+    test_distro = create_distro()
+    test_profile = create_profile(test_distro.uid)
+    test_profile.autoinstall = ""  # type: ignore[assignment]
+
+    # Act
+    test_system = create_system(test_profile.uid)
+
+    # Assert
+    assert test_system.autoinstall is None
+
+
+def test_autoinstall_inherited_from_image_without_template(
+    cobbler_api: CobblerAPI,
+    create_image: Callable[..., Image],
+    create_system: Callable[..., System],
+):
+    """
+    Test that a system inheriting ``autoinstall`` from an image with an empty autoinstall resolves to ``None``.
+    """
+    # Arrange
+    test_image = create_image()
+    test_image.autoinstall = ""  # type: ignore[assignment]
+
+    # Act
+    test_system = create_system(image_uid=test_image.uid)
+
+    # Assert
+    assert test_system.autoinstall is None
+
+
+def test_autoinstall_inherited_from_empty_settings_default(
+    cobbler_api: CobblerAPI,
+    create_distro: Callable[[], Distro],
+    create_profile: Callable[..., Profile],
+    create_system: Callable[..., System],
+):
+    """
+    Test that a system resolves ``autoinstall`` to ``None`` if everything inherits and the default from the settings is
+    an empty string (interactive installations by default).
+    """
+    # Arrange
+    cobbler_api.settings().autoinstall = ""
+    test_distro = create_distro()
+    test_profile = create_profile(test_distro.uid)
+
+    # Act
+    test_system = create_system(test_profile.uid)
+
+    # Assert
+    assert test_system.autoinstall is None
+
+
 @pytest.mark.parametrize(
     "input_value,expected_exception,expected_output",
     [

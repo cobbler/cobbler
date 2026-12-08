@@ -697,7 +697,13 @@ class BaseItem(ABC):
                 ):
                     if new_key == "autoinstall":
                         # Templates have to be serialized to dictionary
-                        value[new_key] = getattr(self, key[1:]).to_dict(resolved=True)
+                        # An inherited empty autoinstall resolves to None.
+                        inherited_template = getattr(self, key[1:])
+                        value[new_key] = (
+                            ""
+                            if inherited_template is None
+                            else inherited_template.to_dict(resolved=True)
+                        )
                     else:
                         value[new_key] = getattr(self, key[1:])
                 elif isinstance(key_value, base.ItemOption):
