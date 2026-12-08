@@ -17,6 +17,8 @@ from cobbler.cexceptions import CX
 if TYPE_CHECKING:
     from cobbler.api import CobblerAPI
 
+DATA_DIR = "/var/lib/cobbler"
+
 
 def register() -> str:
     """
@@ -48,11 +50,15 @@ def run(api: "CobblerAPI", args: Any):
 
     if mode == "git":
         old_dir = os.getcwd()
-        os.chdir("/var/lib/cobbler")
-        if os.getcwd() != "/var/lib/cobbler":
-            raise CX("danger will robinson")
+        os.chdir(DATA_DIR)
+        current_dir = os.getcwd()
+        if current_dir != DATA_DIR:
+            raise CX(
+                f'Changing the working directory to "{DATA_DIR}" failed, the current working directory is '
+                f'"{current_dir}" instead. Refusing to run the SCM commands outside of the tracked directory!'
+            )
 
-        if not os.path.exists("/var/lib/cobbler/.git"):
+        if not os.path.exists(f"{DATA_DIR}/.git"):
             utils.subprocess_call(["git", "init"], shell=False)
 
         # FIXME: If we know the remote user of an XMLRPC call use them as the author
@@ -71,11 +77,15 @@ def run(api: "CobblerAPI", args: Any):
     if mode == "hg":
         # use mercurial
         old_dir = os.getcwd()
-        os.chdir("/var/lib/cobbler")
-        if os.getcwd() != "/var/lib/cobbler":
-            raise CX("danger will robinson")
+        os.chdir(DATA_DIR)
+        current_dir = os.getcwd()
+        if current_dir != DATA_DIR:
+            raise CX(
+                f'Changing the working directory to "{DATA_DIR}" failed, the current working directory is '
+                f'"{current_dir}" instead. Refusing to run the SCM commands outside of the tracked directory!'
+            )
 
-        if not os.path.exists("/var/lib/cobbler/.hg"):
+        if not os.path.exists(f"{DATA_DIR}/.hg"):
             utils.subprocess_call(["hg", "init"], shell=False)
 
         # FIXME: If we know the remote user of an XMLRPC call use them as the user
