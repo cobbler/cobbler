@@ -192,6 +192,52 @@ How to fix it
    the snippets and no line starting with ``# Error: no snippet data``. The log should not contain
    ``Requested Cheetah Snippet not found!`` anymore.
 
+.. _migration-snippets-folder:
+
+Manual step after the migration: remove the old snippets folder
+================================================================
+
+.. warning::
+
+   The automatic migration **copies** the snippets but does not remove the old ``autoinstall_snippets_dir`` (default
+   ``/var/lib/cobbler/snippets``). Cobbler does not read it anymore. An administrator has to remove it manually.
+
+What the migration does
+-----------------------
+
+Every file below the legacy ``autoinstall_snippets_dir`` is copied below ``autoinstall_templates_dir`` (into
+``snippets/``) and registered as a :class:`~cobbler.items.template.Template` item, see
+:ref:`migration-snippet-references`. The original files are left untouched.
+
+Why it should be removed
+------------------------
+
+The old folder is a stale copy. Changes made to the files in it have no effect, which is misleading for
+administrators. The ``scm_track`` module does not track the folder anymore either, so it is also not versioned
+together with the rest of the Cobbler data.
+
+How to fix it
+-------------
+
+#. Update the references to the snippets as described in :ref:`migration-snippet-references` and verify that the
+   migrated ``snippets:...`` Template items exist with ``cobbler template list``.
+#. Keep a backup of the old folder, for example::
+
+      cp -a /var/lib/cobbler/snippets /root/cobbler-snippets.3x
+
+#. Remove the old folder. If you had changed ``autoinstall_snippets_dir`` in your 3.3.x ``settings.yaml``, use that
+   path instead::
+
+      rm -r /var/lib/cobbler/snippets
+
+#. If you use the ``scm_track`` module and the folder was tracked in its repository, record the removal and commit it,
+   for example with ``git rm -r --cached snippets`` or ``hg remove snippets``.
+
+.. warning::
+
+   Do **not** remove the directory ``snippets`` below ``autoinstall_templates_dir`` (default
+   ``/var/lib/cobbler/templates/snippets``). It is the new location and contains the migrated snippet files.
+
 .. _migration-template-variables:
 
 Manual step after the migration: adapt the template variables

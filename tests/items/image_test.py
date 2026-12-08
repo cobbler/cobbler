@@ -100,6 +100,22 @@ def test_autoinstall(cobbler_api: CobblerAPI):
     assert image.autoinstall is None
 
 
+def test_autoinstall_inherited_from_empty_settings_default(cobbler_api: CobblerAPI):
+    """
+    Test that an image resolves ``autoinstall`` to ``None`` if it inherits and the default from the settings is an empty
+    string (interactive installations by default).
+    """
+    # Arrange
+    cobbler_api.settings().autoinstall = ""
+    image = Image(cobbler_api)
+
+    # Act
+    result = image.autoinstall
+
+    # Assert
+    assert result is None
+
+
 def test_file(cobbler_api: CobblerAPI):
     """
     Test the file property of Image.

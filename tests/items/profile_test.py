@@ -451,6 +451,47 @@ def test_autoinstall(cobbler_api: CobblerAPI):
     assert profile.autoinstall is None
 
 
+def test_autoinstall_inherited_from_parent_profile_without_template(
+    cobbler_api: CobblerAPI,
+    create_distro: Callable[[], Distro],
+    create_profile: Callable[..., Profile],
+):
+    """
+    Assert that a sub-profile inheriting ``autoinstall`` from a parent profile with an empty autoinstall resolves to
+    ``None`` instead of raising an AttributeError.
+    """
+    # Arrange
+    test_distro = create_distro()
+    parent_profile = create_profile(test_distro.uid, name="parent")
+    parent_profile.autoinstall = ""  # type: ignore[assignment]
+
+    # Act
+    child_profile = create_profile(profile_uid=parent_profile.uid, name="child")
+
+    # Assert
+    assert child_profile.autoinstall is None
+
+
+def test_autoinstall_inherited_from_empty_settings_default(
+    cobbler_api: CobblerAPI,
+    create_distro: Callable[[], Distro],
+    create_profile: Callable[..., Profile],
+):
+    """
+    Assert that a profile resolves ``autoinstall`` to ``None`` if it inherits and the default from the settings is an
+    empty string (interactive installations by default).
+    """
+    # Arrange
+    cobbler_api.settings().autoinstall = ""
+    test_distro = create_distro()
+
+    # Act
+    test_profile = create_profile(test_distro.uid)
+
+    # Assert
+    assert test_profile.autoinstall is None
+
+
 @pytest.mark.parametrize(
     "value,expected_exception,expected_result",
     [

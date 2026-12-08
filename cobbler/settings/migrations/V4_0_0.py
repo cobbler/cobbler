@@ -500,8 +500,9 @@ def migrate(settings: Dict[str, Any]) -> Dict[str, Any]:
     settings.pop("mgmt_classes")
     settings.pop("mgmt_parameters")
     settings.pop("manage_dhcp")
-    jinja2_includedir = settings.pop("jinja2_includedir")
-    iso_template_dir = settings.pop("iso_template_dir")
+    # Both keys are optional in the V3.3.x schema, fall back to the schema defaults if they are absent.
+    jinja2_includedir = settings.pop("jinja2_includedir", "/var/lib/cobbler/jinja2")
+    iso_template_dir = settings.pop("iso_template_dir", "/etc/cobbler/iso")
     boot_loader_conf_template_dir = settings.pop("boot_loader_conf_template_dir")
     autoinstall_snippets_dir = settings.pop("autoinstall_snippets_dir")
     settings.pop("windows_template_dir", None)

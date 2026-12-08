@@ -137,6 +137,13 @@ else:
 T = TypeVar("T")
 
 
+_NOT_FOUND: Any = object()
+"""
+Marker for "no value found" during inheritance resolution. ``None`` is a valid resolved value (e.g. an empty
+``autoinstall``), so it can't be used for that. Compare with ``is``.
+"""
+
+
 class BootableItem(InheritableItem, ABC):
     """
     A BootableItem is a serializable thing that can appear in a Collection
@@ -231,7 +238,7 @@ class BootableItem(InheritableItem, ABC):
         elif hasattr(settings, f"default_{settings_name}"):
             value = getattr(settings, f"default_{settings_name}")
         else:
-            return None
+            return _NOT_FOUND
         # Settings attributes are mutable and shared process-wide; hand out a copy so callers
         # (e.g. utils.blender()'s merge logic) can't mutate the live settings value in place.
         if isinstance(value, (list, dict)):
@@ -274,7 +281,7 @@ class BootableItem(InheritableItem, ABC):
             possible_return = self.__resolve_get_parent_or_settings(
                 property_name, settings_name
             )
-            if possible_return is not None:
+            if possible_return is not _NOT_FOUND:
                 return possible_return
             raise AttributeError(
                 f'{type(self)} "{self.name}" inherits property "{property_name}", but neither its parent nor'
@@ -307,7 +314,7 @@ class BootableItem(InheritableItem, ABC):
                     if not isinstance(value, enums.ConvertableEnum):
                         possible_return[idx] = enum_type(value)
                 return possible_return  # type: ignore
-            elif possible_return is not None:
+            elif possible_return is not _NOT_FOUND and possible_return is not None:
                 return enum_type(possible_return)
             raise AttributeError(
                 f'{type(self)} "{self.name}" inherits property "{property_name}", but neither its parent nor'

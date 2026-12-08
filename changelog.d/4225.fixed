@@ -1,0 +1,1 @@
+Fixed the migration to 4.0.0 failing when the optional jinja2_includedir or iso_template_dir settings are missing from the settings.yaml

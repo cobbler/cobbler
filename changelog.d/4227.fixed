@@ -1,0 +1,1 @@
+Fixed profiles, images and systems failing with "Attribute autoinstall did not exist" when they inherit an empty autoinstall (interactive installation) from a parent profile, an image or the settings.
