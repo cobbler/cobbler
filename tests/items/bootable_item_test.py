@@ -223,6 +223,15 @@ def test_sort_key(request: "pytest.FixtureRequest", cobbler_api: CobblerAPI):
         ({"name": "test-object"}, {"name": "test-object"}, True),
         ({"comment": "test-comment"}, {"comment": "test-comment"}, True),
         ({"uid": "test-uid"}, {"uid": ""}, False),
+        ({}, {"depth": 0}, True),
+        ({}, {"depth": "0"}, True),
+        ({}, {"depth": 1}, False),
+        ({}, {"depth": "1"}, False),
+        ({}, {"depth": "~1"}, True),
+        ({}, {"depth": "not-a-number"}, False),
+        ({}, {"is_subobject": False}, True),
+        ({}, {"is_subobject": True}, False),
+        ({}, {"is_subobject": "false"}, True),
     ],
 )
 def test_find_match(
