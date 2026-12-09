@@ -1,1 +1,0 @@
-Fixed searching for items by integer, float or boolean attributes failing with an exception
