@@ -1,0 +1,1 @@
+Fixed `to_dict()` returning the cached dictionary instance, which let callers corrupt the item cache and made `modify_network_interface` fail with a `KeyError` after a DHCP sync when `cache_enabled` was set

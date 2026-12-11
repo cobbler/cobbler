@@ -901,3 +901,33 @@ def test_dict_cache_rename_invalidate(
     assert validate_caches(objs, test_system2) == expected_output
     with expected_exception:
         cobbler_api.clean_items_cache(True)  # type: ignore[reportArgumentType,arg-type]
+
+
+@pytest.mark.parametrize("resolved", [True, False])
+def test_to_dict_returns_independent_copy_when_cache_enabled(
+    cobbler_api: CobblerAPI, resolved: bool
+):
+    """
+    Test to verify that mutating the dict returned by ``to_dict()`` never alters the item's dict cache, neither for
+    the call that fills the cache nor for later calls that are served from it.
+    """
+    # Arrange
+    cobbler_api.settings().cache_enabled = True
+    test_repo = cobbler_api.new_repo(name="test_repo_to_dict_copy")
+    cobbler_api.add_repo(test_repo)
+    expected_keys = set(test_repo.to_dict(resolved=resolved))
+
+    # Act
+    cache_filling = test_repo.to_dict(resolved=resolved)
+    test_repo.clean_cache()
+    cache_filling = test_repo.to_dict(resolved=resolved)
+    cache_filling["injected_by_caller"] = True
+    cache_filling["comment"] = "mutated"
+    cache_hit = test_repo.to_dict(resolved=resolved)
+    cache_hit["injected_by_caller_2"] = True
+    after_hit_mutation = test_repo.to_dict(resolved=resolved)
+
+    # Assert
+    assert set(after_hit_mutation) == expected_keys
+    assert after_hit_mutation["comment"] == ""
+    assert cache_hit is not after_hit_mutation
