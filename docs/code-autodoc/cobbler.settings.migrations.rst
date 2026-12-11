@@ -196,6 +196,14 @@ cobbler.settings.migrations.V4\_0\_4 module
    :show-inheritance:
    :undoc-members:
 
+cobbler.settings.migrations.V4\_0\_5 module
+-------------------------------------------
+
+.. automodule:: cobbler.settings.migrations.V4_0_5
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 cobbler.settings.migrations.helper module
 -----------------------------------------
 
