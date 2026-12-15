@@ -662,7 +662,8 @@ class BaseItem(ABC):
             self.deserialize()
         cached_result = self.cache.get_dict_cache(resolved)
         if cached_result is not None:
-            return cached_result
+            # Never hand out the cached instance: callers are free to mutate the returned dict.
+            return copy.deepcopy(cached_result)
 
         value: Dict[str, Any] = {}
         if self.name == "to_dict_resolved_system_profile":
@@ -736,7 +737,8 @@ class BaseItem(ABC):
             value.update({"kickstart": value["autoinstall"]})  # type: ignore
         if "autoinstall_meta" in value:
             value.update({"ks_meta": value["autoinstall_meta"]})
-        self.cache.set_dict_cache(value, resolved)
+        # Cache a private copy so that mutating the returned dict can't alter the cache either.
+        self.cache.set_dict_cache(copy.deepcopy(value), resolved)
         return value
 
     def _clean_dict_cache(self, name: Optional[str]):

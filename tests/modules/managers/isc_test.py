@@ -321,6 +321,54 @@ def test_manager_gen_full_config(mocker: "MockerFixture", api_isc_mock: CobblerA
     assert result_dhcp_tags["ipv6"]["address"] == mock_interface.ipv6.address
 
 
+def test_manager_gen_full_config_does_not_pollute_cached_interface_dict(
+    mocker: "MockerFixture", api_isc_mock: CobblerAPI
+):
+    """
+    Generating the DHCP configuration must work on a copy of the interface dict. With ``cache_enabled`` the dict
+    returned by ``to_dict()`` is the cached instance, so mutating it would leak System/Distro/Profile data into the
+    interface and break any later ``make_clone()`` (e.g. a ``modify_network_interface`` XML-RPC call).
+    """
+    # pylint: disable=protected-access
+    # Arrange
+    api_isc_mock.settings().cache_enabled = True
+    api_isc_mock.find_items.return_value = []  # type: ignore
+    isc.MANAGER = None
+    manager = isc.get_manager(api_isc_mock)
+    mock_distro = Distro(api_isc_mock)
+    mock_distro.redhat_management_key = ""
+    mock_profile = Profile(api_isc_mock)
+    mock_profile._distro = mock_distro.uid  # type: ignore
+    mock_profile.autoinstall = ""  # type: ignore
+    mock_profile.proxy = ""
+    mock_profile.virt.file_size = ""  # type: ignore
+    mock_system = System(api_isc_mock)
+    mock_system.autoinstall = ""  # type: ignore
+    mock_system.name = "test_manager_cache_pollution_system"
+    mock_system._profile = mock_profile.uid  # type: ignore
+    mock_interface = NetworkInterface(api_isc_mock, mock_system.uid)
+    mock_interface._dns._name = "host.example.org"  # type: ignore
+    mock_interface._mac_address = "aa:bb:cc:dd:ee:ff"  # type: ignore
+    mock_interface._ipv4._address = "192.168.1.2"  # type: ignore
+    mock_interface._ipv6._address = "::1"  # type: ignore
+    mock_system._interfaces = {"default": mock_interface}  # type: ignore
+    # The fixture patches ``System.interfaces``; use the interface object the manager really iterates over.
+    mock_interface = mock_system.interfaces["default"]
+    mocker.patch.object(mock_system, "get_conceptual_parent", return_value=mock_profile)
+    mocker.patch.object(mock_profile, "get_conceptual_parent", return_value=mock_distro)
+    manager.systems = [mock_system]  # type: ignore
+    keys_before = set(mock_interface.to_dict())
+    dns_before = dict(mock_interface.to_dict()["dns"])
+
+    # Act
+    manager.gen_full_config()
+
+    # Assert
+    assert set(mock_interface.to_dict()) == keys_before
+    assert mock_interface.to_dict()["dns"] == dns_before
+    mock_interface.make_clone(keep_uid=True)
+
+
 def _get_mock_config():  # type: ignore
     config = {  # type: ignore
         "cobbler_server": "127.0.0.1:80",
