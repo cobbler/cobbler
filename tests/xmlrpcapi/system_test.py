@@ -1,6 +1,7 @@
 import pytest
 
 from cobbler.cexceptions import CX
+from tests.conftest import does_not_raise
 
 
 class TestSystem:
@@ -280,6 +281,54 @@ class TestSystem:
             .get("mac_address")
             == "aa:bb:cc:dd:ee:ff"
         )
+
+    @pytest.mark.usefixtures(
+        "create_testdistro",
+        "create_testmenu",
+        "create_testprofile",
+        "remove_testdistro",
+        "remove_testmenu",
+        "remove_testprofile",
+        "remove_testsystem",
+    )
+    @pytest.mark.parametrize(
+        "attributes,expected_exception",
+        [
+            ({"comment": "new comment"}, does_not_raise()),
+            ({"mac_address": "aa:bb:cc:dd:ee:00"}, pytest.raises(ValueError)),
+        ],
+    )
+    def test_xapi_edit_system_without_interface(
+        self, remote, token, attributes, expected_exception
+    ):
+        """
+        Test: editing a system with multiple interfaces (none named "default") only requires an interface if an
+        interface attribute is edited.
+        """
+
+        # Arrange
+        system = remote.new_system(token)
+        remote.modify_system(system, "name", "testsystem0", token)
+        remote.modify_system(system, "profile", "testprofile0", token)
+        remote.modify_system(
+            system, "modify_interface", {"macaddress-eth0": "aa:bb:cc:dd:ee:f0"}, token
+        )
+        remote.modify_system(
+            system, "modify_interface", {"macaddress-eth1": "aa:bb:cc:dd:ee:f1"}, token
+        )
+        remote.save_system(system, token)
+
+        # Act
+        with expected_exception:
+            result = remote.xapi_object_edit(
+                "system", "testsystem0", "edit", dict(attributes), token
+            )
+
+            # Assert
+            assert result
+            saved_system = remote.get_system("testsystem0")
+            assert saved_system.get("comment") == "new comment"
+            assert sorted(saved_system.get("interfaces")) == ["eth0", "eth1"]
 
     @pytest.mark.usefixtures(
         "create_testdistro",

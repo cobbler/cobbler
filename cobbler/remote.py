@@ -2117,6 +2117,8 @@ class CobblerXMLRPCInterface:
                 and attributes.get("interface") is None
             ):
                 if "default" not in system_to_edit.interfaces.keys():
+                    if not any(self.__is_interface_field(key) for key in attributes):
+                        return
                     raise ValueError("Interface is required.")
                 interface_name = "default"
             if len(system_to_edit.interfaces) == 1:
