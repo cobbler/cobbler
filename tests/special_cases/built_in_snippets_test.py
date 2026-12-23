@@ -2,6 +2,7 @@
 Test module for verifying built-in snippets in Cobbler.
 """
 
+import subprocess
 from typing import Any, Dict, List
 
 import pytest
@@ -206,7 +207,7 @@ def test_built_in_keep_files(cobbler_api: CobblerAPI):
         '     pkfound[cfengine]="yes"',
         "   fi",
         " elif [ $key = 'rhn' ]; then",
-        "   search_for_keys '/etc/sysconfig/rhn', 'rhn', '*'",
+        "   search_for_keys '/etc/sysconfig/rhn' 'rhn' '*'",
         '   if [ "$keys_found" = "yes" ]; then',
         '     pkfound[rhn]="yes"',
         "   fi",
@@ -228,16 +229,19 @@ def test_built_in_keep_files(cobbler_api: CobblerAPI):
         "",
         "for key in $preserve_files",
         "do",
-        ' if [ $key = \'ssh\' && "${pkfound[ssh]}" = "yes" ]; then',
+        ' if [ $key = \'ssh\' ] && [ "${pkfound[ssh]}" = "yes" ]; then',
         "   restore_keys '/etc/ssh' 'ssh' 'ssh_host_'",
-        ' elif [ $key = \'cfengine\' && "${pkfound[cfengine]}" = "yes" ]; then',
+        ' elif [ $key = \'cfengine\' ] && [ "${pkfound[cfengine]}" = "yes" ]; then',
         "   restore_keys '/var/cfengine/ppkeys' 'cfengine' 'localhost'",
-        ' elif [ $key = \'rhn\' && "${pkfound[rhn]}" = "yes" ]; then',
-        "   restore_keys '/etc/sysconfig/rhn', 'rhn', '*'",
-        ' elif [ $key = \'puppet\' && "${pkfound[puppet-certs]}" = "yes" ]; then',
-        "   restore_keys '/etc/puppetlabs/puppet/ssl/certs' 'puppet-certs' '*.pem'",
-        ' elif [ $key = \'puppet\' && "${pkfound[puppet-keys]}" = "yes" ]; then',
-        "   restore_keys '/etc/puppetlabs/puppet/ssl/private_keys' 'puppet-keys' '*.pem'",
+        ' elif [ $key = \'rhn\' ] && [ "${pkfound[rhn]}" = "yes" ]; then',
+        "   restore_keys '/etc/sysconfig/rhn' 'rhn' '*'",
+        " elif [ $key = 'puppet' ]; then",
+        '   if [ "${pkfound[puppet-certs]}" = "yes" ]; then',
+        "     restore_keys '/etc/puppetlabs/puppet/ssl/certs' 'puppet-certs' '*.pem'",
+        "   fi",
+        '   if [ "${pkfound[puppet-keys]}" = "yes" ]; then',
+        "     restore_keys '/etc/puppetlabs/puppet/ssl/private_keys' 'puppet-keys' '*.pem'",
+        "   fi",
         " else",
         '   echo "Nothing to restore!" > /dev/ttyS0',
         " fi",
@@ -257,6 +261,42 @@ def test_built_in_keep_files(cobbler_api: CobblerAPI):
 
     # Assert
     assert result == "\n".join(expected_result)
+
+
+def test_built_in_keep_files_restores_found_keys(cobbler_api: CobblerAPI):
+    """
+    Test to verify that the keep_files snippet restores each kind of key that it has found, and no other.
+    """
+    # Arrange
+    target_template = cobbler_api.find_template(
+        False, False, name="built-in-keep_files"
+    )
+    if target_template is None or isinstance(target_template, list):
+        pytest.fail("Target template not found!")
+    snippet = cobbler_api.templar.render(target_template.content, {}, None)
+    # Only run the part after the function definitions, because they need the disks of the machine.
+    script = (
+        "preserve_files='ssh cfengine rhn puppet'\n"
+        'search_for_keys() { keys_found=yes; if [ "$2" = cfengine ]; then keys_found=no; fi; }\n'
+        'restore_keys() { echo "$1 $2 $3"; }\n'
+        + snippet[snippet.index("# Record whether") :].replace(
+            "/dev/ttyS0", "/dev/null"
+        )
+    )
+
+    # Act
+    result = subprocess.run(
+        ["bash", "-c", script], capture_output=True, check=True, text=True
+    )
+
+    # Assert
+    assert result.stderr == ""
+    assert result.stdout.splitlines() == [
+        "/etc/ssh ssh ssh_host_",
+        "/etc/sysconfig/rhn rhn *",
+        "/etc/puppetlabs/puppet/ssl/certs puppet-certs *.pem",
+        "/etc/puppetlabs/puppet/ssl/private_keys puppet-keys *.pem",
+    ]
 
 
 def test_built_in_keep_ssh_host_keys(cobbler_api: CobblerAPI):
