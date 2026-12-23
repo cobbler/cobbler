@@ -1,0 +1,1 @@
+Editing a system with several interfaces, none of them named "default", no longer fails with "Interface is required" when no interface attribute is changed.
