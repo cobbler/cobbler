@@ -1,0 +1,1 @@
+Fixed the power manager ignoring the user and password passed to `power_system()` as well as the `COBBLER_POWER_USER` and `COBBLER_POWER_PASS` environment variables

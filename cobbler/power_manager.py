@@ -152,18 +152,20 @@ class PowerManager:
         """
 
         self._check_power_conf(system, user, password)
+        power_user = system.power.user if user is None else user
+        power_password = system.power.password if password is None else password
         power_input = ""
         if not power_operation or power_operation not in ["on", "off", "status"]:
             raise CX("invalid power operation")
         power_input += "action=" + power_operation + "\n"
         if system.power.address:
             power_input += "ip=" + system.power.address + "\n"
-        if system.power.user:
-            power_input += "username=" + system.power.user + "\n"
+        if power_user:
+            power_input += "username=" + power_user + "\n"
         if system.power.id:
             power_input += "plug=" + system.power.id + "\n"
-        if system.power.password:
-            power_input += "password=" + system.power.password + "\n"
+        if power_password:
+            power_input += "password=" + power_password + "\n"
         if system.power.identity_file:
             power_input += "identity-file=" + system.power.identity_file + "\n"
         if system.power.options:
