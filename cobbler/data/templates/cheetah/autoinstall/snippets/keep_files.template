@@ -182,7 +182,7 @@ do
      pkfound[cfengine]="yes"
    fi
  elif [ $key = 'rhn' ]; then
-   search_for_keys '/etc/sysconfig/rhn', 'rhn', '*'
+   search_for_keys '/etc/sysconfig/rhn' 'rhn' '*'
    if [ "$keys_found" = "yes" ]; then
      pkfound[rhn]="yes"
    fi
@@ -204,16 +204,19 @@ done
 
 for key in $preserve_files
 do
- if [ $key = 'ssh' && "${pkfound[ssh]}" = "yes" ]; then
+ if [ $key = 'ssh' ] && [ "${pkfound[ssh]}" = "yes" ]; then
    restore_keys '/etc/ssh' 'ssh' 'ssh_host_'
- elif [ $key = 'cfengine' && "${pkfound[cfengine]}" = "yes" ]; then
+ elif [ $key = 'cfengine' ] && [ "${pkfound[cfengine]}" = "yes" ]; then
    restore_keys '/var/cfengine/ppkeys' 'cfengine' 'localhost'
- elif [ $key = 'rhn' && "${pkfound[rhn]}" = "yes" ]; then
-   restore_keys '/etc/sysconfig/rhn', 'rhn', '*'
- elif [ $key = 'puppet' && "${pkfound[puppet-certs]}" = "yes" ]; then
-   restore_keys '/etc/puppetlabs/puppet/ssl/certs' 'puppet-certs' '*.pem'
- elif [ $key = 'puppet' && "${pkfound[puppet-keys]}" = "yes" ]; then
-   restore_keys '/etc/puppetlabs/puppet/ssl/private_keys' 'puppet-keys' '*.pem'
+ elif [ $key = 'rhn' ] && [ "${pkfound[rhn]}" = "yes" ]; then
+   restore_keys '/etc/sysconfig/rhn' 'rhn' '*'
+ elif [ $key = 'puppet' ]; then
+   if [ "${pkfound[puppet-certs]}" = "yes" ]; then
+     restore_keys '/etc/puppetlabs/puppet/ssl/certs' 'puppet-certs' '*.pem'
+   fi
+   if [ "${pkfound[puppet-keys]}" = "yes" ]; then
+     restore_keys '/etc/puppetlabs/puppet/ssl/private_keys' 'puppet-keys' '*.pem'
+   fi
  else
    echo "Nothing to restore!" > /dev/ttyS0
  fi
