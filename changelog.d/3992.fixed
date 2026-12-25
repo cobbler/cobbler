@@ -1,0 +1,1 @@
+Replicate: Fixed that distros could not be replicated because of the read-only keys `remote_grub_kernel` and `remote_grub_initrd`, and that each replicated item was logged as failed.

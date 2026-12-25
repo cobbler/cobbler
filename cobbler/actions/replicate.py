@@ -31,6 +31,20 @@ from cobbler import utils
 
 OBJ_TYPES = ["distro", "profile", "system", "repo", "image", "mgmtclass", "package", "file"]
 
+# The remote objects are the result of ``to_dict()``. It contains properties which are computed from other properties.
+# They have no setter, thus they can't be passed to ``from_dict()``. ``Item.serialize()`` drops the same keys.
+COMPUTED_KEYS = ["remote_grub_kernel", "remote_grub_initrd"]
+
+
+def _strip_computed_keys(data: dict) -> dict:
+    """
+    Remove the keys that can't be set from the data of a remote object.
+
+    :param data: The data of the remote object.
+    :return: A copy of the data without the computed keys.
+    """
+    return {key: value for key, value in data.items() if key not in COMPUTED_KEYS}
+
 
 class Replicate:
     """
@@ -106,13 +120,11 @@ class Replicate:
             if not rdata["uid"] in locals:
                 creator = getattr(self.api, "new_%s" % obj_type)
                 newobj = creator()
-                newobj.from_dict(utils.revert_strip_none(rdata))
+                newobj.from_dict(utils.revert_strip_none(_strip_computed_keys(rdata)))
                 try:
                     self.logger.info("adding %s %s", obj_type, rdata["name"])
-                    if not self.api.add_item(obj_type, newobj):
-                        self.logger.error(
-                            "failed to add %s %s", obj_type, rdata["name"]
-                        )
+                    # add_item() has no return value, it raises an exception if it fails
+                    self.api.add_item(obj_type, newobj)
                 except Exception:
                     utils.log_exc()
 
@@ -141,13 +153,11 @@ class Replicate:
                         self.api.remove_item(obj_type, ldata["name"], recursive=True)
                     creator = getattr(self.api, "new_%s" % obj_type)
                     newobj = creator()
-                    newobj.from_dict(utils.revert_strip_none(rdata))
+                    newobj.from_dict(utils.revert_strip_none(_strip_computed_keys(rdata)))
                     try:
                         self.logger.info("updating %s %s", obj_type, rdata["name"])
-                        if not self.api.add_item(obj_type, newobj):
-                            self.logger.error(
-                                "failed to update %s %s", obj_type, rdata["name"]
-                            )
+                        # add_item() has no return value, it raises an exception if it fails
+                        self.api.add_item(obj_type, newobj)
                     except Exception:
                         utils.log_exc()
 
