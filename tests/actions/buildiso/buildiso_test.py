@@ -1,8 +1,10 @@
 import os
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
-from cobbler import enums
+from cobbler import enums, utils
 from cobbler.actions import buildiso
 from cobbler.actions.buildiso import LoaderCfgsParts
 from cobbler.actions.buildiso.netboot import NetbootBuildiso
@@ -194,3 +196,62 @@ def test_standalone_run(
 
     # Assert
     assert iso_location.exists()
+
+
+def test_netboot_iso_only_contains_selected_profile(mocker, tmp_path):
+    # Arrange
+    class FakeCollection(list):
+        def find(self, name):
+            return next((item for item in self if item.name == name), None)
+
+    for name in ("buildiso", "isolinux_menuentry", "grub_menuentry"):
+        tmp_path.joinpath(f"{name}.template").write_text("", encoding="UTF-8")
+    distro = SimpleNamespace(
+        name="leap", breed="suse", arch=None, kernel="/k", initrd="/i"
+    )
+    api = MagicMock()
+    api.settings.return_value.iso_template_dir = str(tmp_path)
+    api.settings.return_value.server = "192.0.2.1"
+    api.profiles.return_value = FakeCollection(
+        SimpleNamespace(name=name, get_conceptual_parent=lambda: distro)
+        for name in ("web", "database")
+    )
+    api.systems.return_value = FakeCollection()
+    mocker.patch.object(
+        utils,
+        "blender",
+        side_effect=lambda *args: {
+            "server": "192.0.2.1",
+            "http_port": 80,
+            "autoinstall": "default.ks",
+            "kernel_options": {},
+        },
+    )
+    builder = NetbootBuildiso(api)
+    builder.templar.render = lambda template, **kwargs: kwargs["search_table"][
+        "menu_name"
+    ]
+    mocker.patch.object(builder, "parse_distro", return_value=distro)
+    mocker.patch.object(builder, "_prepare_buildisodir", return_value=str(tmp_path))
+    mocker.patch.object(
+        builder,
+        "create_buildiso_dirs",
+        return_value=SimpleNamespace(root=tmp_path, isolinux=tmp_path, grub=tmp_path),
+    )
+    for method in (
+        "_copy_isolinux_files",
+        "_copy_boot_files",
+        "_create_esp_image_file",
+        "_copy_grub_into_esp",
+        "_generate_iso",
+    ):
+        mocker.patch.object(builder, method)
+    mocker.patch.object(builder, "_find_distro_source", side_effect=ValueError)
+
+    # Act
+    builder.run(distro_name="leap", profiles="web")
+
+    # Assert
+    config = tmp_path.joinpath("isolinux.cfg").read_text().splitlines()
+    assert "web" in config
+    assert "database" not in config
