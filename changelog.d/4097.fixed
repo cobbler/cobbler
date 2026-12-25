@@ -1,0 +1,1 @@
+Utils: Fixed that `cobblerd` could not start on Linux Mint and on other distributions that are not known to Cobbler.

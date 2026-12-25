@@ -1050,7 +1050,7 @@ def get_family() -> str:
     for item in redhat_list:
         if item in distro_name:
             return "redhat"
-    if "debian" in distro_name or "ubuntu" in distro_name:
+    if "debian" in distro_name or "ubuntu" in distro_name or "linux mint" in distro_name:
         return "debian"
     if "suse" in distro.like():
         return "suse"
@@ -1061,7 +1061,7 @@ def os_release():
     """
     Get the os version of the linux distro. If the get_family() method succeeds then the result is normalized.
 
-    :return: The os-name and os version.
+    :return: The os-name and os version. If the distro is not known then this is "unknown" and 0.0.
     """
     family = get_family()
     distro_name = distro.name().lower()
@@ -1088,7 +1088,7 @@ def os_release():
     elif family == "debian":
         if "debian" in distro_name:
             return "debian", float(distro_version)
-        elif "ubuntu" in distro_name:
+        elif "ubuntu" in distro_name or "linux mint" in distro_name:
             return "ubuntu", float(distro_version)
 
     elif family == "suse":
@@ -1096,6 +1096,8 @@ def os_release():
         if "suse" not in distro.like():
             make = "unknown"
         return make, float(distro_version)
+
+    return "unknown", 0.0
 
 
 def is_safe_to_hardlink(src: str, dst: str, api) -> bool:
