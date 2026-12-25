@@ -428,6 +428,27 @@ def test_os_release():
     assert ("suse", 15.2) or ("suse", 15.3) == result
 
 
+@pytest.mark.parametrize("name,version,expected_family,expected_os_release", [
+    ("Ubuntu", "24.04", "debian", ("ubuntu", 24.04)),
+    ("Linux Mint", "22.2", "debian", ("ubuntu", 22.2)),
+    # Rolling releases have no version
+    ("Arch Linux", "", "arch linux", ("unknown", 0.0)),
+])
+def test_distro_detection(mocker, name, version, expected_family, expected_os_release):
+    # Arrange
+    mocker.patch("cobbler.utils.distro.name", return_value=name)
+    mocker.patch("cobbler.utils.distro.version", return_value=version)
+    mocker.patch("cobbler.utils.distro.like", return_value="")
+
+    # Act
+    result_family = utils.get_family()
+    result_os_release = utils.os_release()
+
+    # Assert
+    assert result_family == expected_family
+    assert result_os_release == expected_os_release
+
+
 @pytest.mark.parametrize("test_src,test_dst,expected_result", [
     # ("", "", False), --> This has a task in utils.py
     ("/usr/bin/os-release", "/tmp", True),
