@@ -1,0 +1,1 @@
+buildiso: fixed netboot ISO generation failing with an AttributeError for profiles of RedHat-like distributions.

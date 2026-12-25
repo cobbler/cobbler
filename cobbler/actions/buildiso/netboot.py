@@ -385,10 +385,11 @@ class AppendLineBuilder:
         self.append_line += buildiso.add_remaining_kopts(self.data["kernel_options"])
         return self.append_line
 
-    def generate_profile(self, distro_breed: str) -> str:
+    def generate_profile(self, distro_breed: str, os_version: str = "") -> str:
         """
         Generate the append line for the kernel for a network installation.
         :param distro_breed: The name of the distribution breed.
+        :param os_version: The OS version of the distribution.
         :return: The generated append line.
         """
         self.append_line = f"  APPEND initrd=/{self.distro_name}.img"
@@ -420,7 +421,7 @@ class AppendLineBuilder:
                     self.data["proxy"],
                     self.data["proxy"],
                 )
-            if self.dist.os_version in ["rhel4", "rhel5", "rhel6", "fedora16"]:
+            if os_version in ["rhel4", "rhel5", "rhel6", "fedora16"]:
                 self.append_line += f" ks={self.data['autoinstall']}"
                 if self.data["autoinstall_meta"].get("tree"):
                     self.append_line += f" repo={self.data['autoinstall_meta']['tree']}"
@@ -539,7 +540,7 @@ class NetbootBuildiso(buildiso.BuildIso):
 
         append_line = AppendLineBuilder(
             distro_name=distroname, data=data
-        ).generate_profile(distro.breed)
+        ).generate_profile(distro.breed, distro.os_version)
         kernel_path = f"/{distroname}.krn"
         initrd_path = f"/{distroname}.img"
 
