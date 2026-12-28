@@ -331,6 +331,9 @@ class _BindManager(DnsManagerModule):
                         long_ipv6 = self.__expand_ipv6(each_ipv6)
                         # All IPv6 zones are forced to have the format xxxx:xxxx:xxxx:xxxx
                         zone = long_ipv6[:19]
+                        if zone not in zones:
+                            # no reverse zone is configured for this network
+                            continue
                         ipv6_host_part = long_ipv6[20:]
                         zones[zone][ipv6_host_part] = host + "."
 
