@@ -1,0 +1,1 @@
+BIND: Skip IPv6 addresses without a configured reverse zone instead of aborting the sync with a `KeyError`

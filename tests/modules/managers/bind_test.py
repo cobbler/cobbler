@@ -275,6 +275,69 @@ def test_write_configs(
     mock_config_files.open_unknown.assert_not_called()
 
 
+def test_write_configs_ipv6_without_reverse_zone(
+    mocker: "MockerFixture",
+    cobbler_api: CobblerAPI,
+    mock_config_files: MockFiles,
+    create_distro: Callable[[], distro.Distro],
+    create_profile: Callable[[str], profile.Profile],
+):
+    """
+    Test that an IPv6 address outside of the configured reverse zones is only left out of the reverse zones.
+    """
+    # Arrange
+    settings = cobbler_api.settings()
+    settings.from_dict(
+        {
+            "server": "cobbler.example.com",
+            "manage_dns": True,
+            "manage_forward_zones": ["example.com"],
+            "manage_reverse_zones": ["192.168.1", "2001:db8:0:1"],
+            "manage_dhcp_v4": False,
+            "manage_dhcp_v6": False,
+        }
+    )
+
+    test_distro = create_distro()
+    test_profile = create_profile(test_distro.uid)
+    test_system = cobbler_api.new_system(name="test", profile=test_profile.uid)
+    cobbler_api.add_system(test_system)
+    test_interface = cobbler_api.new_network_interface(
+        system_uid=test_system.uid,
+        name="default",
+        ipv4={"address": "192.168.1.2"},
+        ipv6={
+            "address": "2001:db8:0:2::2",
+            "secondaries": ["2001:db8:0:1::3"],
+        },
+        dns={"name": "test.example.com"},
+    )
+    cobbler_api.add_network_interface(test_interface)
+
+    manager = bind.get_manager(cobbler_api)
+
+    # Act
+    manager.write_configs()
+
+    # Assert
+    mocker.stopall()
+
+    assert_zone_has(
+        "/var/lib/named/example.com",
+        ["test", "IN", "A", "192.168.1.2"],
+        ["test", "IN", "AAAA", "2001:db8:0:2::2"],
+        ["test", "IN", "AAAA", "2001:db8:0:1::3"],
+    )
+    assert_zone_has(
+        "/var/lib/named/192.168.1",
+        ["2", "IN", "PTR", "test.example.com."],
+    )
+    assert_zone_has(
+        "/var/lib/named/2001:0db8:0000:0001",
+        ["3.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0", "IN", "PTR", "test.example.com."],
+    )
+
+
 def test_sort_zones(
     mocker: "MockerFixture",
     cobbler_api: CobblerAPI,
