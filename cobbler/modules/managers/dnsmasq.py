@@ -57,6 +57,8 @@ class _DnsmasqManager(DnsManagerModule, DhcpManagerModule):
         """
         super().__init__(api)
         self.config: Dict[str, Any] = {}
+        # The entries inside "self.config" by the UID of the system that they belong to.
+        self.system_configs: Dict[str, Dict[str, str]] = {}
         self.cobbler_hosts_file = self.api.settings().dnsmasq_hosts_file
         self.ethers_file = self.api.settings().dnsmasq_ethers_file
 
@@ -112,9 +114,11 @@ class _DnsmasqManager(DnsManagerModule, DhcpManagerModule):
     def gen_full_config(self) -> Dict[str, str]:
         """Generate DHCP configuration for all systems."""
         system_definitions: Dict[str, str] = {}
+        self.system_configs = {}
 
         for system in self.systems:
             system_config = self._gen_system_config(system)
+            self.system_configs[system.uid] = system_config
             system_definitions = utils.merge_dicts_recursive(
                 system_definitions, system_config, str_append=True
             )
@@ -156,6 +160,7 @@ class _DnsmasqManager(DnsManagerModule, DhcpManagerModule):
                 system_iface_config, ""
             )
 
+        self.system_configs.pop(system_obj.uid, None)
         self._write_configs(self.config)
         self.remove_single_ethers_entry(system_obj)
 
@@ -239,7 +244,8 @@ class _DnsmasqManager(DnsManagerModule, DhcpManagerModule):
         unique_entries = ""
         duplicate_entries = ""
         for dhcp_entry in dhcp_entries.split("\n"):
-            if dhcp_entry and dhcp_entry not in self.config[config_key]:
+            # The config has no key for a DHCP tag that no other system uses yet.
+            if dhcp_entry and dhcp_entry not in self.config.get(config_key, ""):
                 unique_entries += f"{dhcp_entry}\n"
             else:
                 duplicate_entries += f"{dhcp_entry}\n"
@@ -256,6 +262,12 @@ class _DnsmasqManager(DnsManagerModule, DhcpManagerModule):
         """
         if not self.config:
             # cache miss, need full sync for consistent data
+            self.regen_ethers()
+            return self.sync()
+
+        if self.system_configs.get(system.uid):
+            # The system already has entries. If it was modified, they are outdated and have to be replaced: dnsmasq
+            # does not start if the old and the new entry of a system use the same IP address.
             self.regen_ethers()
             return self.sync()
 
@@ -286,6 +298,7 @@ class _DnsmasqManager(DnsManagerModule, DhcpManagerModule):
         duplicate_macs = self._parse_mac_from_dnsmasq_entries(duplicate_dhcp_entries)
         self.sync_single_ethers_entry(system, duplicate_macs)
 
+        self.system_configs[system.uid] = system_config
         self.config["date"] = time.asctime(time.gmtime())
         self._write_configs(self.config)
         return self.restart_service()

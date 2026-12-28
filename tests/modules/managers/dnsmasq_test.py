@@ -3,6 +3,7 @@ Test to verify the functionality of the dnsmasq DHCP & DNS module.
 """
 
 import time
+from typing import Any, Dict
 from unittest.mock import MagicMock
 
 import pytest
@@ -222,6 +223,102 @@ def test_manager_sync_single_system(
     # Assert
     mock_sync_single_ethers_entry.assert_called_with(mock_system, [])
     mock_write_configs.assert_called_with(expected_config)
+
+
+@pytest.mark.parametrize(
+    "attribute,value,expected_entry",
+    [
+        (
+            "dns",
+            {"name": "new.example.org"},
+            "dhcp-host=net:x86_64,aa:bb:cc:dd:ee:ff,new.example.org,192.168.1.2,[::1]\n",
+        ),
+        (
+            "mac_address",
+            "aa:bb:cc:dd:ee:00",
+            "dhcp-host=net:x86_64,aa:bb:cc:dd:ee:00,host.example.org,192.168.1.2,[::1]\n",
+        ),
+    ],
+    ids=["dns_name", "mac_address"],
+)
+def test_manager_sync_single_system_modified(
+    mocker: "MockerFixture",
+    cobbler_api: CobblerAPI,
+    generate_test_system: System,
+    attribute: str,
+    value: Any,
+    expected_entry: str,
+):
+    """
+    Verify that the outdated entry of a system is replaced when the system was modified.
+    """
+    # Arrange
+    mocker.patch("builtins.open", mocker.mock_open())
+    mock_distro = Distro(cobbler_api)
+    mock_distro.arch = "x86_64"  # type: ignore[method-assign]
+    mock_profile = Profile(cobbler_api)
+    mock_system = generate_test_system
+    mocker.patch.object(mock_system, "get_conceptual_parent", return_value=mock_profile)
+    mocker.patch.object(mock_profile, "get_conceptual_parent", return_value=mock_distro)
+    dnsmasq.MANAGER = None
+    test_manager = dnsmasq.get_manager(cobbler_api)
+    test_manager.systems = [mock_system]  # type: ignore
+    test_manager.restart_service = mocker.MagicMock()  # type: ignore[method-assign]
+    test_manager.regen_ethers = mocker.MagicMock()  # type: ignore[method-assign]
+    test_manager.write_configs()
+    old_interface = mock_system.interfaces["default"]
+    interface_attributes: Dict[str, Any] = {
+        "ipv4": {"address": old_interface.ipv4.address},
+        "ipv6": {"address": old_interface.ipv6.address},
+        "dns": {"name": old_interface.dns.name},
+        "mac_address": old_interface.mac_address,
+    }
+    interface_attributes[attribute] = value
+    mock_system.interfaces["default"] = NetworkInterface(
+        api=cobbler_api,
+        system_uid="not-empty",
+        name="default",
+        **interface_attributes,
+    )
+
+    # Act
+    test_manager.sync_single_system(mock_system)
+
+    # Assert
+    assert test_manager.config["insert_cobbler_system_definitions"] == expected_entry
+    test_manager.regen_ethers.assert_called_once_with()
+
+
+def test_manager_sync_single_system_new_dhcp_tag(
+    mocker: "MockerFixture", cobbler_api: CobblerAPI, generate_test_system: System
+):
+    """
+    Verify that the first system with a DHCP tag can be added to an existing configuration.
+    """
+    # Arrange
+    mocker.patch("builtins.open", mocker.mock_open())
+    mock_distro = Distro(cobbler_api)
+    mock_distro.arch = "x86_64"  # type: ignore[method-assign]
+    mock_profile = Profile(cobbler_api)
+    mock_system = generate_test_system
+    mock_system.interfaces["default"].dhcp_tag = "lab"  # type: ignore[method-assign]
+    mocker.patch.object(mock_system, "get_conceptual_parent", return_value=mock_profile)
+    mocker.patch.object(mock_profile, "get_conceptual_parent", return_value=mock_distro)
+    dnsmasq.MANAGER = None
+    test_manager = dnsmasq.get_manager(cobbler_api)
+    test_manager.restart_service = mocker.MagicMock()  # type: ignore[method-assign]
+    test_manager.systems = []  # type: ignore
+    test_manager.write_configs()
+
+    # Act
+    test_manager.sync_single_system(mock_system)
+
+    # Assert
+    assert test_manager.config["insert_cobbler_system_definitions"] == ""
+    assert (
+        test_manager.config["insert_cobbler_system_definitions_lab"]
+        == "dhcp-host=net:x86_64,aa:bb:cc:dd:ee:ff,host.example.org,192.168.1.2,[::1]\n"
+    )
 
 
 def test_manager_regen_ethers(

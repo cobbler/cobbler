@@ -1,0 +1,1 @@
+dnsmasq: Replace the outdated `dhcp-host` entry when a system is modified and allow adding the first system with a new DHCP tag
