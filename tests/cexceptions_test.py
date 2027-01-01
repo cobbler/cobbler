@@ -99,7 +99,7 @@ def test_module_loader_get_module_from_file():
 
 def test_collection_remove_none():
     # Arrange
-    collection = Collection.__new__(Collection)
+    collection = Collection.__new__(Collection)  # type: ignore[var-annotated]
 
     # Act & Assert
     with pytest.raises(
@@ -110,7 +110,7 @@ def test_collection_remove_none():
 
 def test_collection_check_for_duplicate_names():
     # Arrange
-    collection = Collection.__new__(Collection)
+    collection = Collection.__new__(Collection)  # type: ignore[var-annotated]
     collection.find = MagicMock(  # type: ignore[method-assign]
         return_value=[SimpleNamespace(uid="existing-uid")]
     )
@@ -123,7 +123,7 @@ def test_collection_check_for_duplicate_names():
 
 def test_collection_add_single_index_value_conflict():
     # Arrange
-    collection = Collection.__new__(Collection)
+    collection = Collection.__new__(Collection)  # type: ignore[var-annotated]
 
     # Act & Assert
     with pytest.raises(
@@ -164,8 +164,8 @@ def test_sqlite_serializer_unnamed_item():
 
     # Act & Assert
     with pytest.raises(CobblerSerializerError, match="name unset for item"):
-        serializer.serialize_item(  # type: ignore[arg-type]
-            MagicMock(), SimpleNamespace(name="")
+        serializer.serialize_item(
+            MagicMock(), SimpleNamespace(name="")  # type: ignore[arg-type]
         )
 
 
@@ -185,7 +185,7 @@ def test_reposync_overall_failure():
     # Arrange
     sync = RepoSync.__new__(RepoSync)
     sync.logger = logging.getLogger()
-    sync.repos = [SimpleNamespace(keep_updated=True, name="test-repo")]
+    sync.repos = [SimpleNamespace(keep_updated=True, name="test-repo")]  # type: ignore[assignment]
     sync.run_repo = MagicMock(return_value=False)  # type: ignore[method-assign]
 
     # Act & Assert
