@@ -95,6 +95,39 @@ def test_check_service_systemd_probe_does_not_log_stderr_as_error(
     )
 
 
+def test_run_uses_distro_specific_dhcp_service_name(
+    mocker: "MockerFixture", cobbler_api: CobblerAPI
+):
+    """
+    On Debian/Ubuntu the ISC DHCP service is named ``isc-dhcp-server`` and not ``dhcpd``. "cobbler check" must
+    check the distro-specific service name instead of the hardcoded ``dhcpd``, otherwise it wrongly reports the
+    service as not running.
+    """
+    # Arrange
+    mocker.patch.object(
+        type(cobbler_api.settings()), "manage_dhcp", new_callable=mocker.PropertyMock
+    ).return_value = True
+    sync_mock = mocker.MagicMock()
+    sync_mock.dhcp.what.return_value = "isc"
+    sync_mock.dns.what.return_value = ""
+    sync_mock.tftpd.what.return_value = "in_tftpd"
+    mocker.patch.object(cobbler_api, "get_sync", return_value=sync_mock)
+    mocked_service_name = mocker.patch(
+        "cobbler.actions.check.utils.dhcp_service_name",
+        autospec=True,
+        return_value="isc-dhcp-server",
+    )
+    mocked_check_service = mocker.patch.object(check.CobblerCheck, "check_service")
+    test_check = check.CobblerCheck(cobbler_api)
+
+    # Act
+    test_check.run()
+
+    # Assert
+    assert mocked_service_name.call_count == 1
+    mocked_check_service.assert_any_call(mocker.ANY, "isc-dhcp-server")
+
+
 def test_run_does_not_warn_when_manage_tftpd_disabled(
     mocker: "MockerFixture", cobbler_api: CobblerAPI
 ):

@@ -236,6 +236,73 @@ def test_manager_restart_dhcp(mocker: "MockerFixture", api_isc_mock: CobblerAPI)
     assert result == 0
 
 
+def test_manager_restart_dhcp_debian_uses_dhcpd_binary(
+    mocker: "MockerFixture", api_isc_mock: CobblerAPI
+):
+    """
+    On Debian/Ubuntu the DHCP service is named ``isc-dhcp-server``, but the daemon binary is still ``dhcpd``.
+    ``restart_dhcp()`` must therefore look up the ``dhcpd`` binary for the config test while restarting the
+    ``isc-dhcp-server`` service.
+    """
+    # Arrange
+    isc.MANAGER = None
+    mocked_which = mocker.patch(
+        "cobbler.modules.managers.isc.shutil.which",
+        autospec=True,
+        return_value="/usr/sbin/dhcpd",
+    )
+    mocked_subprocess = mocker.patch(
+        "cobbler.utils.subprocess_call", autospec=True, return_value=0
+    )
+    mocked_service_restart: MagicMock = api_isc_mock.get_process_management_module.return_value.restart_service  # type: ignore
+    mocked_service_restart.return_value = 0
+    manager = isc.get_manager(api_isc_mock)
+
+    # Act
+    result = manager.restart_dhcp("isc-dhcp-server", 4)
+
+    # Assert
+    mocked_which.assert_called_once_with("dhcpd")
+    assert mocked_subprocess.call_count == 1
+    mocked_subprocess.assert_called_with(
+        ["/usr/sbin/dhcpd", "-4", "-t", "-q"], shell=False
+    )
+    assert mocked_service_restart.call_count == 1  # type: ignore[reportUnknownMemberType]
+    mocked_service_restart.assert_called_with(  # type: ignore[reportUnknownMemberType]
+        api_isc_mock, "isc-dhcp-server"
+    )
+    assert result == 0
+
+
+def test_manager_restart_dhcp_missing_dhcpd_binary(
+    mocker: "MockerFixture", api_isc_mock: CobblerAPI
+):
+    """
+    If the ``dhcpd`` binary is not present on the system, ``restart_dhcp()`` must return ``-1`` and must not
+    attempt to restart the service.
+    """
+    # Arrange
+    isc.MANAGER = None
+    mocker.patch(
+        "cobbler.modules.managers.isc.shutil.which",
+        autospec=True,
+        return_value=None,
+    )
+    mocked_subprocess = mocker.patch(
+        "cobbler.utils.subprocess_call", autospec=True, return_value=0
+    )
+    mocked_service_restart: MagicMock = api_isc_mock.get_process_management_module.return_value.restart_service  # type: ignore
+    manager = isc.get_manager(api_isc_mock)
+
+    # Act
+    result = manager.restart_dhcp("isc-dhcp-server", 4)
+
+    # Assert
+    assert result == -1
+    assert mocked_subprocess.call_count == 0
+    assert mocked_service_restart.call_count == 0  # type: ignore[reportUnknownMemberType]
+
+
 def test_manager_write_configs(mocker: "MockerFixture", api_isc_mock: CobblerAPI):
     """
     Test if the manager is able to correctly kick of generation of the v4 and v6 configs.

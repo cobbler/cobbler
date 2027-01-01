@@ -1,0 +1,1 @@
+DHCP: ``cobbler check`` now checks the distro-specific ISC DHCP service name (e.g. ``isc-dhcp-server`` on Debian/Ubuntu) instead of the hardcoded ``dhcpd``, so a running DHCP service is no longer wrongly reported as not running.

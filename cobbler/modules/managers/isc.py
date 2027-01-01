@@ -384,17 +384,19 @@ class _IscManager(DhcpManagerModule):
         This syncs the dhcp server with it's new config files.
         Basically this restarts the service to apply the changes.
 
-        :param service_name: The name of the DHCP service (e.g. ``dhcpd``).
+        :param service_name: The name of the DHCP service (e.g. ``dhcpd`` or ``isc-dhcp-server`` on Debian/Ubuntu).
         :param version: The IP version to restart the DHCP service for, either ``4`` or ``6``. For ``6``, the
                          service name passed to the process management module has the version appended (e.g.
                          ``dhcpd6``).
-        :return: ``0`` on success. ``-1`` if the ``service_name`` executable could not be found; any other non-zero
+        :return: ``0`` on success. ``-1`` if the ``dhcpd`` executable could not be found; any other non-zero
                  value is the return code of the service restart itself. (A failed config test, ``-t -q``, is
                  logged but does not prevent or get returned as the restart attempt's result.)
         """
-        dhcpd_path = shutil.which(service_name)
+        # The ISC DHCP daemon binary is called "dhcpd" on all distros, even on Debian/Ubuntu where the service
+        # itself is named "isc-dhcp-server".
+        dhcpd_path = shutil.which("dhcpd")
         if dhcpd_path is None:
-            self.logger.error("%s path could not be found", service_name)
+            self.logger.error("dhcpd path could not be found")
             return -1
         return_code_service_restart = utils.subprocess_call(
             [dhcpd_path, f"-{version}", "-t", "-q"], shell=False
