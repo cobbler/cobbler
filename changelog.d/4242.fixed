@@ -1,1 +1,1 @@
-Fixed the obsolete FSF postal address in `COPYING`, `cobbler/data/misc/anamon` and `contrib/api-examples/demo_connect.py` by replacing it with `<https://www.gnu.org/licenses/>` (rpmlint `incorrect-fsf-address`).
+Replaced the obsolete FSF postal address in `COPYING`, `cobbler/data/misc/anamon` and `contrib/api-examples/demo_connect.py` with the FSF URLs (rpmlint `incorrect-fsf-address`).
