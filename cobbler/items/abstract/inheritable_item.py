@@ -19,7 +19,7 @@ from abc import ABC
 from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional, Union
 
 from cobbler import enums
-from cobbler.cexceptions import CX
+from cobbler.cexceptions import CobblerItemNotFoundError, CobblerValidationError
 from cobbler.items.abstract.base_item import BaseItem
 
 if TYPE_CHECKING:
@@ -259,7 +259,8 @@ class InheritableItem(BaseItem, ABC):
 
         :param parent: The new parent object. This needs to be a descendant in the logical inheritance chain.
         :raises TypeError: In case ``parent`` is neither a str nor an InheritableItem.
-        :raises CX: In case ``parent`` equals this item's own uid, or references an item that does not exist.
+        :raises CobblerValidationError: In case ``parent`` equals this item's own uid.
+        :raises CobblerItemNotFoundError: In case ``parent`` references an item that does not exist.
         """
         if not isinstance(parent, str) and not isinstance(parent, InheritableItem):  # type: ignore
             raise TypeError('Property "parent" must be of type InheritableItem or str!')
@@ -284,11 +285,13 @@ class InheritableItem(BaseItem, ABC):
             return
         if parent == self.uid:
             # check must be done in two places as setting parent could be called before/after setting name...
-            raise CX("self parentage is forbidden")
+            raise CobblerValidationError("self parentage is forbidden")
         if found is None:
             found = items.listing.get(parent)  # type: ignore
         if found is None:
-            raise CX(f'parent item "{parent}" not found, inheritance not possible')
+            raise CobblerItemNotFoundError(
+                f'parent item "{parent}" not found, inheritance not possible'
+            )
         self._parent = parent
         self.depth = found.depth + 1  # type: ignore
         items.update_index_value(self, "parent", old_parent, parent)

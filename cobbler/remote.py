@@ -178,7 +178,7 @@ from typing import (
 from xmlrpc.server import SimpleXMLRPCRequestHandler
 
 from cobbler import enums, utils
-from cobbler.cexceptions import CX
+from cobbler.cexceptions import CX, CobblerAuthorizationError, CobblerItemNotFoundError
 from cobbler.items import network_interface, system
 from cobbler.items.abstract import base_item
 from cobbler.items.abstract import bootable_item as item
@@ -4107,12 +4107,12 @@ class CobblerXMLRPCInterface:
         if profile_uid is not None and profile_uid != "":
             search_result = self.api.find_profile(uid=profile_uid)
             if search_result is None or isinstance(search_result, list):
-                raise CX(f"profile not found: {profile_uid}")
+                raise CobblerItemNotFoundError(f"profile not found: {profile_uid}")
             obj = search_result
         elif system_uid is not None and system_uid != "":
             search_result = self.api.find_system(uid=system_uid)  # type: ignore
             if search_result is None or isinstance(search_result, list):
-                raise CX(f"system not found: {system_uid}")
+                raise CobblerItemNotFoundError(f"system not found: {system_uid}")
             obj = search_result
         else:
             raise CX("internal error, no system or profile specified")
@@ -5251,7 +5251,8 @@ class CobblerXMLRPCInterface:
         :param arg2: Arguments to hand to the authorization provider.
         :return: If the operation was successful, returns ``1`` (or another truthy code from the configured
                  authorization module).
-        :raises CX: If the authorization check fails (falsy return from the authorization module).
+        :raises CobblerAuthorizationError: If the authorization check fails (falsy return from the
+                                           authorization module).
         """
         user = self.get_user_from_token(token)
         if user == "<DIRECT>":
@@ -5260,7 +5261,7 @@ class CobblerXMLRPCInterface:
         return_code = self.api.authorize(user, resource, arg1, arg2)
         self._log(f"{user} authorization result: {return_code}", debug=True)
         if not return_code:
-            raise CX(f"authorization failure for user {user}")
+            raise CobblerAuthorizationError(f"authorization failure for user {user}")
         return return_code
 
     def get_authn_module_name(self, token: str) -> str:
@@ -5272,7 +5273,7 @@ class CobblerXMLRPCInterface:
         """
         user = self.get_user_from_token(token)
         if user != "<DIRECT>":
-            raise CX(
+            raise CobblerAuthorizationError(
                 f"authorization failure for user {user} attempting to access authn module name"
             )
         return self.api.get_module_name_from_file("authentication", "module")
@@ -5620,7 +5621,7 @@ class ProxiedXMLRPCInterface:
         """
         # TODO: Drop rest param
         if method.startswith("_") or method == "background_load_items":
-            raise CX("forbidden method")
+            raise CobblerAuthorizationError("forbidden method")
 
         if not hasattr(self.proxied, method):
             raise CX(f"unknown remote method '{method}'")

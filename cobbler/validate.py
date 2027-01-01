@@ -22,7 +22,7 @@ except ImportError:
 import netaddr
 
 from cobbler import enums, utils
-from cobbler.cexceptions import CX
+from cobbler.cexceptions import CobblerValidationError
 from cobbler.items.abstract import base_item
 from cobbler.utils import input_converters, signatures
 
@@ -596,18 +596,18 @@ def validate_source_tree_path(path: str) -> str:
     :param path: Must be an empty string (unset), or an absolute path to an existing directory.
     :return: The normalized path, or an empty string if unset.
     :raises TypeError: If ``path`` is not of type str.
-    :raises CX: If ``path`` is not an absolute path to an existing directory.
+    :raises CobblerValidationError: If ``path`` is not an absolute path to an existing directory.
     """
     if not isinstance(path, str):  # type: ignore
         raise TypeError("Field source_tree_path of distro needs to be of type str!")
     if not path:
         return path
     if not os.path.isabs(path):
-        raise CX(
+        raise CobblerValidationError(
             f"Field source_tree_path of distro needs to be an absolute path: {path!r}"
         )
     if not os.path.isdir(path):
-        raise CX(
+        raise CobblerValidationError(
             f"Field source_tree_path of distro needs to point to an existing directory: {path!r}"
         )
     return os.path.normpath(path)

@@ -14,7 +14,7 @@ from importlib import import_module
 from types import ModuleType
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
-from cobbler.cexceptions import CX
+from cobbler.cexceptions import CobblerModuleLoadError
 from cobbler.utils import log_exc
 
 # add cobbler/modules to python path
@@ -128,7 +128,8 @@ class ModuleLoader:
         :param field: Field in configuration file
         :param fallback_module_name: Default value used if category/field is not found in configuration file
         :raises ValueError: If ``field`` consists solely of whitespace (a truly empty string does not raise).
-        :raises CX: If the module name could not be resolved from settings and no ``fallback_module_name`` was given.
+        :raises CobblerModuleLoadError: If the module name could not be resolved from settings and no
+                                        ``fallback_module_name`` was given.
         :returns: The name of the module.
         """
         # FIXME: We can't enabled this check since it is to strict atm.
@@ -144,7 +145,7 @@ class ModuleLoader:
                 raise ModuleNotFoundError("Requested module could not be retrieved")
         except Exception as exception:
             if fallback_module_name is None:
-                raise CX(
+                raise CobblerModuleLoadError(
                     f"Cannot find config file setting for: {category}.{field}"
                 ) from exception
             value = fallback_module_name
@@ -165,14 +166,16 @@ class ModuleLoader:
         :param category: field category in configuration file
         :param field: field in configuration file
         :param fallback_module_name: default value used if category/field is not found in configuration file
-        :raises CX: If unable to load Python module
+        :raises CobblerModuleLoadError: If unable to load Python module
         :returns: A Python module.
         """
 
         module_name = self.get_module_name(category, field, fallback_module_name)
         requested_module = self.module_cache.get(module_name, None)
         if requested_module is None:
-            raise CX(f"Failed to load module for {category}.{field}")
+            raise CobblerModuleLoadError(
+                f"Failed to load module for {category}.{field}"
+            )
         return requested_module
 
     def get_modules_in_category(self, category: str) -> List[ModuleType]:

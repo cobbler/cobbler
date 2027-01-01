@@ -1,0 +1,1 @@
+Added specific Cobbler exception subclasses of CX for item lookup, duplicates, validation, module loading, serialization, reposync, and authorization errors

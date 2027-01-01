@@ -11,7 +11,7 @@ import os
 import sqlite3
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from cobbler.cexceptions import CX
+from cobbler.cexceptions import CobblerSerializerError
 from cobbler.modules.serializers import StorageBase
 
 if TYPE_CHECKING:
@@ -79,7 +79,7 @@ class SQLiteSerializer(StorageBase):
 
         threadsafety = int(threadsafety_option.split("=")[1])
         if threadsafety != 1:
-            raise CX(
+            raise CobblerSerializerError(
                 f"You cannot use SQLite compiled with SQLITE_THREADSAFE={threadsafety} with Cobbler.\n"
                 "Please compile the code with the option SQLITE_THREADSAFE=1"
             )
@@ -91,7 +91,7 @@ class SQLiteSerializer(StorageBase):
                 check_same_thread=False,
             )
         except sqlite3.DatabaseError as error:
-            raise CX(
+            raise CobblerSerializerError(
                 f'Unable to connect to SQLite database "{self.database_file}": {error}'
             ) from error
 
@@ -110,7 +110,9 @@ class SQLiteSerializer(StorageBase):
         try:
             self.connection.execute(f"CREATE TABLE {table_name}(uid text primary key, item text)")  # type: ignore
         except sqlite3.DatabaseError as error:
-            raise CX(f'Unable to create table "{table_name}": {error}') from error
+            raise CobblerSerializerError(
+                f'Unable to create table "{table_name}": {error}'
+            ) from error
 
     def __is_table_exists(self, table_name: str) -> bool:
         """
@@ -150,7 +152,9 @@ class SQLiteSerializer(StorageBase):
             )
             self.connection.commit()  # type: ignore
         except sqlite3.DatabaseError as error:
-            raise CX(f'Unable to upsert into table "{table_name}": {error}') from error
+            raise CobblerSerializerError(
+                f'Unable to upsert into table "{table_name}": {error}'
+            ) from error
 
     def __build_bind_vars(self, item: "BaseItem") -> Dict[str, str]:
         """
@@ -178,7 +182,7 @@ class SQLiteSerializer(StorageBase):
         :param item: The collection item to serialize.
         """
         if not item.name:
-            raise CX("name unset for item!")
+            raise CobblerSerializerError("name unset for item!")
 
         if hasattr(item, "built_in") and getattr(item, "built_in") is True:
             # Don't attempt to serialize templates which are built-in
@@ -218,7 +222,7 @@ class SQLiteSerializer(StorageBase):
             )
             self.connection.commit()  # type: ignore
         except sqlite3.DatabaseError as error:
-            raise CX(
+            raise CobblerSerializerError(
                 f'Unable to delete from table "{table_name}": {error}'  # nosec
             ) from error
 
@@ -244,7 +248,7 @@ class SQLiteSerializer(StorageBase):
                 f"SELECT {projection} FROM {collection_type}"  # nosec
             )
         except sqlite3.DatabaseError as error:
-            raise CX(
+            raise CobblerSerializerError(
                 f'Unable to SELECT from table "{collection_type}": {error}'  # nosec
             ) from error
         cursor.arraysize = self.arraysize
@@ -284,7 +288,7 @@ class SQLiteSerializer(StorageBase):
         """
         self.__connect()
         if not self.__is_table_exists(collection_type):
-            raise CX(
+            raise CobblerSerializerError(
                 f"Item {uid} of collection {collection_type} was not found in SQLite database {self.database_file}!"
             )
 
@@ -294,17 +298,17 @@ class SQLiteSerializer(StorageBase):
                 {"uid": uid},
             )
         except sqlite3.DatabaseError as error:
-            raise CX(
+            raise CobblerSerializerError(
                 f'Unable to SELECT from table "{collection_type}": {error}'  # nosec
             ) from error
         result = cursor.fetchone()
         if result is None:
-            raise CX(
+            raise CobblerSerializerError(
                 f"Item {uid} of collection {collection_type} was not found in SQLite database {self.database_file}!"
             )
         _dict = json.loads(result[0])
         if _dict["uid"] != uid:
-            raise CX(
+            raise CobblerSerializerError(
                 f"The {uid} in the SQLite database does not match the {_dict['uid']} {collection_type}!"
             )
         _dict["inmemory"] = True
