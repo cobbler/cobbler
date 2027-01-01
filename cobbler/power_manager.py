@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import stat
 import time
 from pathlib import Path
@@ -167,7 +168,8 @@ class PowerManager:
         if system.power.identity_file:
             power_input += "identity-file=" + system.power.identity_file + "\n"
         if system.power.options:
-            power_input += system.power.options + "\n"
+            for power_option in shlex.split(system.power.options):
+                power_input += power_option + "\n"
         return power_input
 
     def _power(
