@@ -29,7 +29,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Type, Union
 
 from cobbler import enums
-from cobbler.cexceptions import CX
+from cobbler.cexceptions import CobblerValidationError
 from cobbler.items.abstract.item_cache import ItemCache
 from cobbler.items.options import base
 from cobbler.utils import input_converters
@@ -423,12 +423,12 @@ class BaseItem(ABC):
         """
         Raise exceptions if the object state is inconsistent.
 
-        :raises CX: In case the name of the item is not set.
+        :raises CobblerValidationError: In case the name of the item is not set.
         """
         if not self.inmemory:
             return
         if not self.name:
-            raise CX("Name is required")
+            raise CobblerValidationError("Name is required")
 
     @abstractmethod
     def make_clone(self, keep_uid: bool = False) -> "BaseItem":

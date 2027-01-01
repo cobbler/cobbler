@@ -16,7 +16,7 @@ import stat
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 from cobbler import utils
-from cobbler.cexceptions import CX
+from cobbler.cexceptions import CX, CobblerReposyncError
 from cobbler.enums import MirrorType, RepoArchs, RepoBreeds
 from cobbler.utils import filesystem_helpers, os_release
 
@@ -112,7 +112,7 @@ class RepoSync:
         if repo is not None:
             # Invoked to sync only a specific repo
             if not self.run_repo(repo):
-                raise CX(
+                raise CobblerReposyncError(
                     "overall reposync failed, at least one repo failed to synchronize"
                 )
             return
@@ -127,7 +127,9 @@ class RepoSync:
                 report_failure = True
 
         if report_failure:
-            raise CX("overall reposync failed, at least one repo failed to synchronize")
+            raise CobblerReposyncError(
+                "overall reposync failed, at least one repo failed to synchronize"
+            )
 
     # ==================================================================================
 
@@ -137,7 +139,7 @@ class RepoSync:
         ``self.tries`` times), restore the environment, and update permissions on the mirror directory.
 
         :param repo: The repo to synchronize.
-        :raises CX: If the sync ultimately failed and ``self.nofail`` is False.
+        :raises CobblerReposyncError: If the sync ultimately failed and ``self.nofail`` is False.
         :return: True if the repo synced successfully, otherwise False.
         """
         repo_mirror = os.path.join(self.settings.webdir, "repo_mirror")

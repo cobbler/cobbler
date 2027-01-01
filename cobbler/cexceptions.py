@@ -43,3 +43,49 @@ class CX(CobblerException):
     """
     This is a general exception which gets thrown often inside Cobbler.
     """
+
+
+class CobblerItemNotFoundError(CX):
+    """
+    Raised when a requested Cobbler item (or a referenced parent/menu) does not exist.
+    """
+
+
+class CobblerDuplicateItemError(CX):
+    """
+    Raised when an item with the same name or a conflicting unique index already exists.
+    """
+
+
+class CobblerValidationError(CX):
+    """
+    Raised when item data or a configuration value fails Cobbler's validation.
+    """
+
+
+class CobblerModuleLoadError(CX):
+    """
+    Raised when a configured Cobbler plugin/module cannot be resolved or loaded.
+    """
+
+
+class CobblerSerializerError(CX):
+    """
+    Raised when reading from or writing to Cobbler's item storage backend fails.
+    """
+
+
+class CobblerReposyncError(CX):
+    """
+    Raised when synchronizing one or more yum/apt repositories fails.
+    """
+
+
+class CobblerAuthorizationError(CX):
+    """
+    Raised when a remote API caller is not authorized for the requested operation.
+    """
+
+
+# All specific exceptions inherit from CX so that existing ``except CX`` handlers
+# and callers catching CobblerException keep working unchanged.

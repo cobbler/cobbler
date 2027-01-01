@@ -26,7 +26,7 @@ from typing import (
 )
 
 from cobbler import enums, utils
-from cobbler.cexceptions import CX
+from cobbler.cexceptions import CX, CobblerDuplicateItemError, CobblerItemNotFoundError
 from cobbler.items import (
     distro,
     image,
@@ -179,11 +179,14 @@ class Collection(Generic[ITEM]):
         :param with_triggers: run "on delete" triggers
         :param recursive: recursively delete children
         :param rebuild_menu: rebuild menu after removing the item
+        :raises CobblerItemNotFoundError: If ``ref`` is ``None``.
         :raises CX: In case any subitem (images, profiles or systems) would be orphaned. If the option ``recursive``
                     is set then the orphaned items would be removed automatically.
         """
         if ref is None:  # type: ignore
-            raise CX("cannot delete an object that does not exist")
+            raise CobblerItemNotFoundError(
+                "cannot delete an object that does not exist"
+            )
 
         if isinstance(ref, template.Template) and ref.built_in:
             # Built-in templates cannot be copied
@@ -535,7 +538,7 @@ class Collection(Generic[ITEM]):
                               uid when this is an in-place modification of an already-persisted
                               item.
         :raises TypeError: In case the search result had an incorrect type.
-        :raises CX: In case an item with that name already exists.
+        :raises CobblerDuplicateItemError: In case an item with that name already exists.
         """
         search_result = self.find(True, name=ref.name)
         if not isinstance(search_result, list):
@@ -545,7 +548,7 @@ class Collection(Generic[ITEM]):
                 match for match in search_result if match.uid not in exclude_uids
             ]
         if len(search_result) > 0:
-            raise CX(
+            raise CobblerDuplicateItemError(
                 f'An object with that name "{ref.name}" exists already. Try "edit"?'
             )
 
@@ -582,8 +585,9 @@ class Collection(Generic[ITEM]):
                               is true.
         :raises TypeError: Raised in case ``ref`` is None, or in case ``ref``'s collection type does not match this
                            collection.
-        :raises CX: Raised (via ``check_if_valid()``) in case the name of ``ref`` is empty, or in case
-                    ``check_for_duplicate_names`` is set and an item with that name already exists.
+        :raises CobblerValidationError: Raised (via ``check_if_valid()``) in case the name of ``ref`` is empty.
+        :raises CobblerDuplicateItemError: Raised in case ``check_for_duplicate_names`` is set and an item with that
+                                           name already exists.
         :raises ValueError: Raised in case ``expected_mtime`` is set and no longer matches the item currently
                              stored under ``ref.uid``.
         """
@@ -857,8 +861,9 @@ class Collection(Generic[ITEM]):
                               false) index slot without raising - e.g. items being removed in the
                               same transaction, or the item's own uid when this is an in-place
                               modification.
-        :raises CX: In case a "unique" index slot already points at a different, non-excluded
-                    uid - this would otherwise silently make the previous item unreachable by name.
+        :raises CobblerDuplicateItemError: In case a "unique" index slot already points at a different,
+                                           non-excluded uid - this would otherwise silently make the previous
+                                           item unreachable by name.
         """
         if is_indx_nonunique:
             if key in indx_dict:
@@ -873,7 +878,7 @@ class Collection(Generic[ITEM]):
                     and existing_value != value
                     and existing_value not in (exclude_uids or set())
                 ):
-                    raise CX(
+                    raise CobblerDuplicateItemError(
                         f'Internal error: index "{key}" is already in use by uid '
                         f'"{existing_value}", cannot overwrite it with uid "{value}" - '
                         "this indicates a duplicate-name check was bypassed somewhere."
