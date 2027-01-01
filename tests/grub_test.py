@@ -16,8 +16,8 @@ from tests.conftest import does_not_raise
     [
         (None, None, pytest.raises(TypeError)),
         ("ftp://testuri", None, does_not_raise()),
-        ("http://testuri", None, pytest.raises(ValueError)),
-        ("tftp://testuri", None, pytest.raises(ValueError)),
+        ("http://testuri", "(http,testuri)/", does_not_raise()),
+        ("tftp://testuri", "(tftp,testuri)/", does_not_raise()),
         ("wss://testuri", None, does_not_raise()),
         ("http://10.0.0.1", "(http,10.0.0.1)/", does_not_raise()),
         ("tftp://10.0.0.1", "(tftp,10.0.0.1)/", does_not_raise()),
@@ -26,6 +26,21 @@ from tests.conftest import does_not_raise
             "(tftp,10.0.0.1)/testpath/testpath/",
             does_not_raise(),
         ),
+        (
+            "http://boot.example.com/vmlinuz",
+            "(http,boot.example.com)/vmlinuz",
+            does_not_raise(),
+        ),
+        (
+            "tftp://boot.example.com/initrd.img",
+            "(tftp,boot.example.com)/initrd.img",
+            does_not_raise(),
+        ),
+        ("http://invalid..hostname/", None, pytest.raises(ValueError)),
+        ("http://invalid_hostname/", None, pytest.raises(ValueError)),
+        ("http://-invalid-hostname/", None, pytest.raises(ValueError)),
+        ("http://invalid-hostname-/", None, pytest.raises(ValueError)),
+        ("http://10.0.0.1:8080/vmlinuz", None, pytest.raises(ValueError)),
     ],
 )
 def test_parse_grub_remote_file(
