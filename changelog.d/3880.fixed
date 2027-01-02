@@ -1,0 +1,1 @@
+Fixed the power manager passing only the first of multiple configured ``power_options`` to the fence agent by handing over one option per stdin line
