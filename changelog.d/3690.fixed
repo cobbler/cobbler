@@ -1,0 +1,1 @@
+DHCP: ``cobbler sync`` now looks up the ``dhcpd`` binary when testing the ISC DHCP configuration, even on Debian/Ubuntu where the service is named ``isc-dhcp-server``, so the post-sync service restart no longer fails with ``isc-dhcp-server path could not be found``.

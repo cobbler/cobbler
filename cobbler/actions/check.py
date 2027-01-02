@@ -54,7 +54,7 @@ class CobblerCheck:
             if mode == "isc":
                 self.check_dhcpd_bin(status)
                 self.check_dhcpd_conf(status)
-                self.check_service(status, "dhcpd")
+                self.check_service(status, utils.dhcp_service_name())
             elif mode == "dnsmasq":
                 self.check_dnsmasq_bin(status)
                 self.check_service(status, "dnsmasq")
